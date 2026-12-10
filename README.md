@@ -29,8 +29,8 @@ GitHub → URL de este repo → instalar `tesis-asistente`.
 
 ## Para el médico
 
-Ver [INSTALAR.md](INSTALAR.md): un solo mensaje instala todo y arranca la bienvenida, que arma las
-carpetas y lo guía paso a paso. Después alcanza con pedir "extraé los datos del paciente 5".
+Ver [INSTALAR.md](INSTALAR.md): un solo mensaje instala todo; después, en una conversación nueva, "Empezar"
+arranca la bienvenida, que arma las carpetas y lo guía paso a paso. Después alcanza con pedir "extraé los datos del paciente 5".
 
 ## Uso
 

@@ -1,6 +1,6 @@
 ---
 name: bienvenida
-description: Primera puesta en marcha (arranca sola apenas se instala el plugin, o con "Empezar") del asistente de la monografía y ayuda para cargar historias clínicas nuevas. Usar cuando el usuario empieza ("empezar", "hola", "¿cómo empiezo?", "configurá todo", "quiero cargar historias"), cuando `estado_inicial` dice que no está configurado, o cuando no sabe dónde poner los PDF.
+description: Primera puesta en marcha (en la primera conversación después de instalar el plugin, o con "Empezar") del asistente de la monografía y ayuda para cargar historias clínicas nuevas. Usar cuando el usuario empieza ("empezar", "hola", "¿cómo empiezo?", "configurá todo", "quiero cargar historias"), cuando `estado_inicial` dice que no está configurado, o cuando no sabe dónde poner los PDF.
 ---
 
 # Bienvenida y puesta en marcha
