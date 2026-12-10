@@ -16,10 +16,16 @@ Se cambian con `TESIS_VAULT` / `TESIS_PRIVADO` o `--vault` / `--privado`.
 
 ## Instalación
 
-Requiere [uv](https://docs.astral.sh/uv/) (instala Python y dependencias solo):
+Requiere [uv](https://docs.astral.sh/uv/) (instala Python y dependencias solo). Los instaladores de
+`instalar/` lo ponen y dejan el programa listo:
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
+# Mac
+curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh
+```
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex
 ```
 
 **Plugin de Claude:** en Claude Desktop → Customize → Browse plugins → Personal → **+** → Add marketplace from
@@ -29,7 +35,7 @@ GitHub → URL de este repo → instalar `tesis-asistente`.
 
 ## Para el médico
 
-Ver [INSTALAR.md](INSTALAR.md): un solo mensaje instala todo; después, en una conversación nueva, "Empezar"
+Ver [INSTALAR.md](INSTALAR.md): un solo mensaje en modo Cowork instala todo; después, en una conversación nueva, "Empezar"
 arranca la bienvenida, que arma las carpetas y lo guía paso a paso. Después alcanza con pedir "extraé los datos del paciente 5".
 
 ## Uso

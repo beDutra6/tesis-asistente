@@ -1,20 +1,51 @@
 # Instalación para el usuario final
 
-El médico pega **este único mensaje** en Claude (pestaña Code de Claude Desktop, o Claude Code).
-Claude instala todo y le dice que abra una conversación nueva. Ahí arranca la bienvenida, que lo guía paso a paso.
+El médico abre Claude Desktop en **modo Cowork** y pega **este único mensaje**. Claude pide los permisos que
+necesite, instala todo y le dice que abra una conversación nueva. Ahí arranca la bienvenida.
 
 ```
-Instalá el asistente de mi monografía y dejalo listo para usar. Hacé vos todos los pasos técnicos sin
-mostrarme comandos ni rutas, y contame solo en una línea qué estás haciendo:
-1. Si no está instalado "uv" (de Astral), instalalo con su instalador oficial.
-2. Agregá el marketplace de plugins beDutra6/tesis-asistente e instalá el plugin tesis-asistente.
-3. Cuando esté instalado, decime en una frase simple que ya quedó listo y que, para empezar, abra una
-   conversación nueva y escriba "Empezar". Soy médico, no técnico.
+Estoy en modo Cowork. Instalá en esta computadora el asistente de mi monografía y dejalo listo para usar.
+Soy médico, no técnico: hacé vos todo lo que puedas, contame en una línea qué estás haciendo y no me muestres
+comandos ni rutas salvo que sea imprescindible.
+
+Para hacerlo, pedime los permisos que necesites (usar la terminal, controlar la computadora o abrir apps)
+y esperá a que los acepte. No te rindas sin antes pedírmelos.
+
+1. Instalá el programa corriendo en esta computadora (no en un entorno aislado) el instalador oficial:
+   - En Mac, en Terminal:
+     curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh
+     (al final la Mac pide la contraseña de la computadora: avisame para que la escriba yo).
+   - En Windows, en PowerShell:
+     irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex
+   Si con los permisos igual no podés correrlo vos, abrime la Terminal (Mac) o PowerShell (Windows),
+   decime exactamente qué pegar y esperá a que te diga "listo".
+2. Instalá el plugin: agregá el marketplace de GitHub beDutra6/tesis-asistente e instalá tesis-asistente.
+   Si no podés hacerlo vos, guiame de a un clic por vez: Personalizar → Explorar plugins → Personal → + →
+   Agregar marketplace desde GitHub → beDutra6/tesis-asistente → instalar tesis-asistente.
+3. Cuando esté todo, decime en una frase que ya quedó listo y que, para empezar, cierre Claude por completo,
+   lo vuelva a abrir, abra una conversación nueva en modo Cowork y escriba "Empezar".
+
 Si algo falla, explicámelo en una frase y decime a quién pedirle ayuda.
 ```
 
 El plugin se carga recién en una conversación nueva; por eso el paso final es abrir una y escribir **"Empezar"**.
-En esa conversación arranca la bienvenida.
 
-Instalación manual desde Claude Desktop: Personalizar → Plugins → Agregar marketplace → `beDutra6/tesis-asistente`
-→ instalar **tesis-asistente**. Después, en una conversación nueva: **"Empezar"**.
+## Si el mensaje no alcanza (instalación a mano, 3 pasos)
+
+1. **Programa.**
+   - Mac: abrir Terminal, pegar la línea de abajo, Enter y escribir la contraseña de la computadora cuando la pida.
+     ```
+     curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh
+     ```
+   - Windows: abrir PowerShell, pegar la línea de abajo y Enter (o hacer doble clic en
+     `instalar/Instalar en Windows.cmd`).
+     ```
+     irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex
+     ```
+2. **Plugin.** Cerrar Claude por completo y abrirlo. Personalizar → Explorar plugins → Personal → + →
+   Agregar marketplace desde GitHub → `beDutra6/tesis-asistente` → instalar **tesis-asistente**.
+3. **Empezar.** Conversación nueva en modo Cowork → escribir **"Empezar"**.
+
+El instalador pone `uv` (que se encarga de Python y las dependencias) y deja el programa descargado, así el
+primer arranque en Claude es rápido. En Mac además deja `uv` en `/usr/local/bin`, porque Claude abierto desde
+el Dock no ve `~/.local/bin`.
