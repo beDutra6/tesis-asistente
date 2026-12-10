@@ -45,6 +45,16 @@ tesis consultar "SELECT clave, valor, count(*) FROM datos GROUP BY 1,2"
 tesis exportar                  # exportes/dataset.xlsx, dataset.json, resumenes/
 ```
 
+### Cómo organizar los PDF en `originales/`
+
+- **Un PDF por paciente:** se ingresa tal cual.
+- **Varios PDF del mismo paciente** (historia + descripción operatoria): se unen en una sola historia si
+  - tienen el mismo nombre y la parte lleva un agregado entre paréntesis: `Historia.pdf` + `Historia (DO).pdf`, o
+  - están juntos en una subcarpeta propia del paciente.
+  El archivo principal (sin paréntesis, o el más grande) va primero y las partes al final.
+- **Referencias** (por ejemplo, un registro de complicaciones hecho a mano para comparar): no se ingresan si
+  están en `originales/referencias/` o si su nombre empieza con "Registro".
+
 El MCP (`tesis-mcp`) expone las mismas operaciones como herramientas.
 
 ## Desarrollo

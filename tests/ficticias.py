@@ -53,21 +53,22 @@ CASOS = [
 ]
 
 
+def escribir_pdf(ruta: Path, encabezado: list[str], paginas: list[list[str]]) -> Path:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    c = canvas.Canvas(str(ruta), pagesize=A4)
+    for lineas in paginas:
+        y = 800
+        for l in encabezado + [""] + lineas:
+            c.drawString(40, y, l)
+            y -= 16
+        c.showPage()
+    c.save()
+    return ruta
+
+
 def generar(destino: Path) -> list[Path]:
     destino.mkdir(parents=True, exist_ok=True)
-    out = []
-    for caso in CASOS:
-        ruta = destino / caso["archivo"]
-        c = canvas.Canvas(str(ruta), pagesize=A4)
-        for lineas in caso["paginas"]:
-            y = 800
-            for l in caso["encabezado"] + [""] + lineas:
-                c.drawString(40, y, l)
-                y -= 16
-            c.showPage()
-        c.save()
-        out.append(ruta)
-    return out
+    return [escribir_pdf(destino / caso["archivo"], caso["encabezado"], caso["paginas"]) for caso in CASOS]
 
 
 if __name__ == "__main__":

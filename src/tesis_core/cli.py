@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
             inicializar(r)
             res = ingestar(r, Path(a.carpeta) if a.carpeta else None, a.motor, a.rehacer)
             revisar = [x["paciente"] for x in res if x.get("anonimizacion") == "revisar"]
-            print(f"\n{len(res)} archivos. Anonimización a revisar: {', '.join(revisar) if revisar else 'ninguno'}")
+            print(f"\n{len(res)} pacientes. Anonimización a revisar: {', '.join(revisar) if revisar else 'ninguno'}")
         elif a.cmd == "pacientes":
             for x in s.pacientes(r, a.estado):
                 print(f"Paciente {x['id']}  {x['estado']:<11} {x['paginas']:>4} págs  "
