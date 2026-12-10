@@ -187,6 +187,78 @@ def ver(r: Rutas, pid: str) -> str:
     return "\n".join(out)
 
 
+def _buscar_variables(d, pedidas: list[str]) -> tuple[list, list[str]]:
+    """Acepta 'bloque.variable', el nombre solo ('edad') o parte del nombre ('apache'). Devuelve las variables
+    encontradas (en el orden pedido) y las que no se encontraron."""
+    todas = d.variables()
+    elegidas, no = [], []
+    for q in pedidas:
+        qn = sin_tildes(q).strip().lower().replace(" ", "_")
+        if not qn:
+            continue
+        exactas = [v for v in todas if qn in (v.clave, v.nombre)]
+        parciales = exactas or [v for v in todas if qn in v.clave]
+        if not parciales:
+            no.append(q)
+        for v in parciales:
+            if v not in elegidas:
+                elegidas.append(v)
+    return elegidas, no
+
+
+def tabla(r: Rutas, pacientes: list[str] | str | None, variables: list[str] | str, con_pagina: bool = False) -> str:
+    """Tabla markdown compacta: una fila por paciente, una columna por variable. pacientes=None o 'todos'."""
+    d = cargar(r.diccionario)
+    if isinstance(variables, str):
+        variables = re.split(r"[,;]\s*", variables)
+    vs, no = _buscar_variables(d, variables)
+    if not vs:
+        raise ErrorTesis(f"No encontré esas variables en el diccionario: {', '.join(no)}.")
+    con = db.conectar(r)
+    try:
+        if pacientes in (None, "", "todos") or pacientes == ["todos"]:
+            ids = [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
+        else:
+            if isinstance(pacientes, str):
+                pacientes = re.split(r"[,;\s]+", pacientes)
+            ids = [norm_id(p) for p in pacientes if str(p).strip()]
+            for p in ids:
+                _paciente(con, p)
+        vals = {p: db.valores_de(con, p) for p in ids}
+    finally:
+        con.close()
+
+    def celda(x):
+        if x is None:
+            return "—"
+        v = x["valor"]
+        if isinstance(v, dict):
+            v = v.get("valor")
+        if isinstance(v, list):
+            v = ", ".join(v)
+        v = {NO_CONSTA: "s/d", "si": "Sí", "no": "No"}.get(v, v) if isinstance(v, str) else v
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        txt = str(v).replace("|", "/").replace("\n", " ")
+        if con_pagina and x.get("pagina") and x["pagina"] != "calculado":
+            txt += f" (p. {x['pagina']})"
+        return txt
+
+    repetidos = {v.nombre for v in vs if sum(w.nombre == v.nombre for w in vs) > 1}
+
+    def titulo(v):
+        nombre = f"{v.nombre} [{v.bloque}]" if v.nombre in repetidos else v.nombre
+        return nombre + (f" ({v.unidad})" if v.unidad and v.tipo in ("entero", "decimal", "calculado") else "")
+
+    out = ["| Paciente | " + " | ".join(titulo(v) for v in vs) + " |",
+           "|---|" + "---|" * len(vs)]
+    for p in ids:
+        out.append(f"| {p} | " + " | ".join(celda(vals[p].get((v.bloque, v.nombre))) for v in vs) + " |")
+    if no:
+        out.append(f"\nNo encontradas: {', '.join(no)}")
+    return "\n".join(out)
+
+
 # ---------- escritura ----------
 
 def guardar(r: Rutas, pid: str, datos: dict) -> dict:

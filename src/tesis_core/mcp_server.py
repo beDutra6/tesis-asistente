@@ -171,6 +171,15 @@ def exportar_dataset() -> str:
 
 
 @app.tool()
+def tabla_valores(variables: list[str], pacientes: list[str] | None = None, con_pagina: bool = False) -> str:
+    """Tabla compacta (markdown) de los valores cargados: una fila por paciente, una columna por variable.
+    variables: 'bloque.variable', el nombre ('edad') o parte ('apache' trae todas las de APACHE).
+    pacientes: números ('1', '005') o None para todos. con_pagina agrega la página de origen.
+    s/d = no consta en la historia; — = todavía no cargado."""
+    return _ok(s.tabla, _r(), pacientes, variables, con_pagina)
+
+
+@app.tool()
 def abrir_visor() -> str:
     """Genera y abre en el navegador de la computadora una pantalla con el listado de pacientes (filtrable y
     ordenable) y el detalle de cada uno. Es un archivo local: solo tiene los datos ya extraídos (anonimizados),

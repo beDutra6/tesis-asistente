@@ -57,3 +57,15 @@ def test_herramienta_registrada():
     from tesis_core import mcp_server
     nombres = {t.name for t in asyncio.run(mcp_server.app.list_tools())}
     assert "abrir_visor" in nombres
+
+
+def test_tabla_valores_compacta(tmp_path):
+    r = vault_ficticio(tmp_path)
+    t = s.tabla(r, ["1", "2"], ["edad", "apache_ii_registrado", "obstruccion_canula", "plaquetas", "inexistente"])
+    filas = t.splitlines()
+    assert filas[0].startswith("| Paciente | edad (años) | apache_ii_registrado |")
+    assert "| 001 | 58 | 14 | Sí | s/d |" in t and "| 002 | 71 | — | — |" in t
+    assert "No encontradas: inexistente" in t
+    # "apache" trae todas las variables del bloque que lo contienen; con_pagina agrega la página
+    assert "apache_ii" in s.tabla(r, None, "apache").splitlines()[0]
+    assert "(p. 391)" in s.tabla(r, "1", ["apache_ii_registrado"], con_pagina=True)
