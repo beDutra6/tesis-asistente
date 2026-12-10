@@ -25,7 +25,7 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 4. **Reglas del médico:** `estado_inicial` trae las que pidió aplicar siempre. Las de ámbito general y
    extracción mandan sobre lo que dice este skill.
 5. **Variables:** si `variables_revisadas_por_el_medico` es falso (primera vez o cambió el diccionario),
-   antes de extraer seguí "Revisar variables" (abajo). Si es verdadero, no se las muestres de nuevo.
+   antes de extraer mostrale las variables y preguntá si quiere cambiar algo (skill `variables`). Si es verdadero, no se las muestres de nuevo.
 6. `ver_diccionario`: leé las reglas y todas las variables. No cargues nada fuera del diccionario.
 7. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
    primero los que quedaron en proceso.
@@ -67,24 +67,6 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 - **Día 0:** la primera línea de la historia dice qué fecha es el día 0. Si no es el ingreso a UCI, contá los
   días de la internación desde el ingreso a UCI que figura en el texto (restando los "[Día n]").
 - Nunca abras la carpeta `TesisPrivado`.
-
-## Revisar variables (agregar, cambiar o quitar)
-También cuando el médico lo pide en cualquier momento ("quiero agregar una variable", "mostrame las variables").
-1. `tabla_variables` y mostrale la tabla tal cual, por sección. Una línea arriba: cuántas variables y secciones hay.
-   Si son muchas, mostrá las secciones con la cantidad y ofrecé abrir la que quiera.
-2. Preguntá directo: "¿Querés agregar, cambiar o quitar alguna variable?"
-3. Por cada cambio, preguntá solo lo que falte, de a una pregunta:
-   - qué mide y cómo se define (va en la nota; ej. "peor valor de las primeras 24 h en UCI");
-   - tipo: número (unidad y rango razonable), sí/no, una opción de una lista o varias opciones, o texto;
-   - en qué sección va.
-   No inventes definiciones clínicas ni rangos: si no lo dijo, preguntá.
-4. Mostrá en una línea cómo quedaría (nombre, tipo, opciones o unidad, nota) y pedí un sí. Recién ahí
-   `agregar_variable` / `cambiar_variable` / `quitar_variable`.
-5. Si el cambio deja pacientes ya cargados sin esa variable (o con valores que ya no cumplen), decílo con el
-   número de pacientes y preguntá si los completás ahora. Si dice que sí: `pacientes_sin_variable` y, por cada
-   uno, buscá y cargá solo esa variable (sin rehacer el resto).
-6. Cuando diga que está todo bien: `confirmar_variables`.
-Quitar una variable no borra lo cargado: se puede recuperar volviéndola a agregar con el mismo nombre.
 
 ## Al final de una tanda
 `reporte_calidad` y un resumen corto al usuario, en lenguaje clínico y sin jerga técnica: pacientes

@@ -49,6 +49,11 @@ def estado_inicial() -> str:
         from . import monografia as m
         r = _r()
         e = estado_general(r)
+        try:
+            from importlib.metadata import version
+            e["version_asistente"] = version("tesis-asistente")
+        except Exception:  # noqa: BLE001
+            pass
         if e.get("configurado"):
             e["reglas"] = m.resumen_reglas(r) or "Sin reglas guardadas."
             e["monografia_guia_lista"] = m.estado(r)["lista"]

@@ -30,7 +30,7 @@ Según lo que sea, y solo con su sí:
 - criterio que vale siempre → `agregar_regla`;
 - algo del diseño, objetivos o definiciones → actualizá la sección de la guía que corresponda
   (`ver_guia`, mostrás el cambio, `guardar_guia`);
-- una variable nueva o distinta → seguí "Revisar variables" del skill de extracción.
+- una variable nueva o distinta → seguí el skill `variables`.
 Después, `anotar_bitacora` tipo `decision` con el qué y el porqué.
 Si quedó abierto (tiene que consultarlo con el tutor, buscar un dato), `anotar_bitacora` tipo `pendiente`.
 Si fue solo una duda resuelta sin decisión, `anotar_bitacora` tipo `consulta` con la conclusión en una línea.
