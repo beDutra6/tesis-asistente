@@ -146,3 +146,12 @@ def test_bitacora_y_versiones(r):
     tabla = b.versiones(r)
     assert "| metodos | 2 |" in tabla and "agrega retrospectivo" in tabla
     assert "Sección 'metodos' versión 2" in b.ver(r)
+
+
+def test_completos_con_variables_sin_cargar(r):
+    assert v.completos_con_faltantes(r) == {}
+    s.marcar(r, "001", "completo")
+    faltan = v.completos_con_faltantes(r)
+    assert "001" in faltan and "apache_ii.apache_ii_registrado" in faltan["001"]
+    assert "apache_ii.apache_ii" not in faltan["001"]  # los calculados no cuentan
+    assert "generales.edad" not in faltan["001"]

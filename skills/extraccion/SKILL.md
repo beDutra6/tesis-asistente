@@ -26,8 +26,11 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    extracción mandan sobre lo que dice este skill.
 5. **Variables:** si `variables_revisadas_por_el_medico` es falso (primera vez o cambió el diccionario),
    antes de extraer mostrale las variables y preguntá si quiere cambiar algo (skill `variables`). Si es verdadero, no se las muestres de nuevo.
-6. `ver_diccionario`: leé las reglas y todas las variables. No cargues nada fuera del diccionario.
-7. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
+6. **Completos con huecos:** si `estado_inicial` trae `pacientes_completos_con_variables_sin_cargar`
+   (variables agregadas después de extraerlos), decilo en una línea (cuántos pacientes y qué variables) y
+   preguntá si las completás. Si dice que sí, buscá y cargá solo esas variables, sin rehacer el resto.
+7. `ver_diccionario`: leé las reglas y todas las variables. No cargues nada fuera del diccionario.
+8. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
    primero los que quedaron en proceso.
 
 ## Por cada paciente (uno a la vez)

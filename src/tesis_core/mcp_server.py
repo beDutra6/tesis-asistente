@@ -88,6 +88,9 @@ def estado_inicial() -> str:
             e["monografia_guia_lista"] = m.estado(r)["lista"]
             from . import variables as v
             e["variables_revisadas_por_el_medico"] = v.revisadas(r)
+            faltan = v.completos_con_faltantes(r)
+            if faltan:
+                e["pacientes_completos_con_variables_sin_cargar"] = faltan
             from . import bitacora as b
             e["pendientes_en_bitacora"] = b.ver(r, tipo="pendiente", ultimas=10)
         return e

@@ -206,3 +206,23 @@ def confirmar(r: Rutas) -> str:
 def revisadas(r: Rutas) -> bool:
     p = r.vault / ".variables_revisadas"
     return r.diccionario.exists() and p.exists() and p.read_text(encoding="utf-8").strip() == _huella(r)
+
+
+def completos_con_faltantes(r: Rutas) -> dict[str, list[str]]:
+    """Pacientes marcados completos a los que les falta alguna variable del diccionario (por ejemplo, porque se
+    agregó después de extraerlos, a mano o con una actualización del plugin)."""
+    if not r.db.exists():
+        return {}
+    claves = [x.clave for x in cargar(r.diccionario).variables() if x.tipo != "calculado"]
+    con = db.conectar(r)
+    try:
+        out = {}
+        for f in con.execute("SELECT id FROM pacientes WHERE estado='completo' ORDER BY id"):
+            tiene = {f"{x['bloque']}.{x['variable']}" for x in
+                     con.execute("SELECT bloque, variable FROM valores WHERE paciente=?", (f["id"],))}
+            falta = [c for c in claves if c not in tiene]
+            if falta:
+                out[f["id"]] = falta
+        return out
+    finally:
+        con.close()
