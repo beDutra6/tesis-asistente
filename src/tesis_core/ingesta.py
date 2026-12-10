@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import db
-from .anonimizar import Config, Identidad, anonimizar, detectar
+from .anonimizar import VERSION_ANONIMIZACION, Config, Identidad, anonimizar, detectar
 from .vault import Rutas
 
 
@@ -146,7 +146,8 @@ def _leer_claves(r: Rutas) -> dict[str, dict]:
 
 
 def _escribir_claves(r: Rutas, claves: dict[str, dict]) -> None:
-    campos = ["id", "grupo", "archivo", "nombre_detectado", "documento_detectado", "anio_referencia"]
+    campos = ["id", "grupo", "archivo", "nombre_detectado", "documento_detectado", "anio_referencia",
+              "version_anonimizacion"]
     with r.claves.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=campos)
         w.writeheader()
@@ -164,7 +165,8 @@ def _fila(pid: str, grupo: str, archivo: str, res) -> dict:
     return {"id": pid, "grupo": grupo, "archivo": archivo,
             "nombre_detectado": res.identidad.nombre_completo,
             "documento_detectado": " ".join(sorted(res.identidad.documentos)),
-            "anio_referencia": res.identidad.referencia.year if res.identidad.referencia else ""}
+            "anio_referencia": res.identidad.referencia.year if res.identidad.referencia else "",
+            "version_anonimizacion": VERSION_ANONIMIZACION}
 
 
 AVISO_SEPARADOS = ("archivos agrupados como un mismo paciente pero con nombre o documento distintos: "
@@ -228,7 +230,10 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                 continue
             anterior = claves.get(g.clave)
             cambiaron = bool(anterior) and anterior.get("archivo") != g.nombres
-            if anterior and anterior["id"] in ya and not rehacer and not cambiaron and anterior["id"] not in a_revisar:
+            # si mejoró la anonimización desde que se procesó, se rehace (las variables cargadas se conservan)
+            vieja = bool(anterior) and str(anterior.get("version_anonimizacion") or "") != str(VERSION_ANONIMIZACION)
+            if (anterior and anterior["id"] in ya and not rehacer and not cambiaron and not vieja
+                    and anterior["id"] not in a_revisar):
                 resumen.append({"paciente": anterior["id"], "resultado": "ya ingresado"})
                 continue
             paginas_por = [extraer_paginas(p, motor) for p in g.archivos]

@@ -36,8 +36,27 @@ class Diccionario:
         return [v for b in self.bloques for v in b["variables"]]
 
 
+def _sumar_nuevas(datos: dict) -> dict:
+    """Si el diccionario del Vault es de una versión anterior a la plantilla, le agrega (solo en memoria) las
+    variables y bloques nuevos de la plantilla. Lo que ya tiene el Vault no se toca."""
+    from importlib import resources
+    base = yaml.safe_load(resources.files("tesis_core.plantillas").joinpath("diccionario.yaml")
+                          .read_text(encoding="utf-8"))
+    if int(datos.get("version") or 0) >= int(base.get("version") or 0):
+        return datos
+    propios = {b["id"]: b for b in datos["bloques"]}
+    for b in base["bloques"]:
+        if b["id"] not in propios:
+            datos["bloques"].append(b)
+            continue
+        vs = propios[b["id"]].setdefault("variables", {})
+        for nombre, spec in b["variables"].items():
+            vs.setdefault(nombre, spec)
+    return datos
+
+
 def cargar(ruta: Path) -> Diccionario:
-    datos = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    datos = _sumar_nuevas(yaml.safe_load(ruta.read_text(encoding="utf-8")))
     bloques, por_clave = [], {}
     for b in datos["bloques"]:
         vs = []

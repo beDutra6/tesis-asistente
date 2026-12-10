@@ -5,7 +5,7 @@
 #        estado (si / no / no_consta), calculado (lo calcula el programa, no se carga a mano).
 # Cualquier variable acepta el valor "no_consta".
 
-version: 1
+version: 2
 
 reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
@@ -53,6 +53,7 @@ bloques:
       enfermedad_cronica_grave: {tipo: estado, nota: "insuficiencia orgánica grave o inmunosupresión según definición APACHE II"}
       tipo_ingreso: {tipo: categoria, valores: [medico, quirurgico_urgencia, quirurgico_programado]}
       apache_ii: {tipo: calculado}
+      apache_ii_registrado: {tipo: entero, rango: [0, 71], nota: "puntaje total que anotó el equipo de UCI en la historia (p. ej. ficha 'APACHE (SCORE)'), si figura"}
 
   - id: sofa
     titulo: Componentes de SOFA (peores valores de las 24 h previas a la TQT)
@@ -70,6 +71,7 @@ bloques:
       creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20]}
       diuresis_24h: {tipo: decimal, unidad: mL, rango: [0, 15000]}
       sofa: {tipo: calculado}
+      sofa_registrado: {tipo: entero, rango: [0, 24], nota: "puntaje total que anotó el equipo de UCI en las 24 h previas a la TQT, si figura"}
 
   - id: pre_tqt
     titulo: Situación previa a la traqueostomía

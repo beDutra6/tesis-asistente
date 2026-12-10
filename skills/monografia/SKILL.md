@@ -23,6 +23,8 @@ complicaciones precoces (procedimiento y UCI) y tardías (consultas ORL posterio
   Usar `seguimiento_orl.nivel_confirmacion` para separar confirmadas por endoscopía, diagnóstico clínico,
   síntomas sin confirmación y sin seguimiento.
 - Si APACHE II o SOFA están incompletos en algunos pacientes, informar con cuántos se calculó.
+  Si en un paciente el calculado quedó incompleto pero hay `apache_ii_registrado` (o `sofa_registrado`),
+  se puede usar ese valor siempre que se informe cuántos valores son calculados y cuántos registrados.
 
 ## Redacción
 - Español formal médico. Pacientes como "Paciente 001"; nunca intentar reidentificar.

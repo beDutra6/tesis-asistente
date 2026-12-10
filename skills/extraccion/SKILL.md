@@ -45,12 +45,23 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 - **APACHE II:** peores valores de las primeras 24 h en UCI (día 0–1). Peor = el que más se aleja de lo normal.
 - **SOFA:** peores valores de las 24 h previas a la TQT.
 - **No calcules puntajes vos.** Cargá los componentes; el programa calcula.
+- **Puntaje anotado por el equipo:** si la historia trae el APACHE II (o el SOFA) ya calculado, cargalo en
+  `apache_ii_registrado` (o `sofa_registrado`) con su página. Algunas historias traen la ficha de APACHE II
+  con cada ítem como un rango ("CREATININA 0.6 - 1.4", "FC 140-179") y el total ("APACHE (SCORE) 14"): cargá
+  el total como registrado y no conviertas los rangos en números. Los componentes, solo con valores reales
+  medidos (de la evolución, gasometrías o laboratorio).
+- **Laboratorio ausente:** si un componente no figura en ninguna página (buscalo antes con `buscar_texto`,
+  con y sin abreviaturas: "plaq", "PLT", "bili", "BT", "crea", "Hto"), es `no_consta`.
 - **Unidades:** convertí a la unidad del diccionario (ej. plaquetas en x10^3/µL: 150.000 → 150) y anotalo en `nota`.
 - **Fechas:** el texto trae "[Día n]". Los días entre eventos salen de restar esos números.
 - **Complicaciones:** separá las del procedimiento, las de UCI posteriores y las tardías (ORL).
 - **Siglas:** solo siglas médicas establecidas; nada inventado.
-- **Privacidad:** si ves un nombre, documento o dato personal que quedó sin anonimizar, no lo copies a ningún
-  lado y avisale al usuario el número de paciente y la página.
+- **Privacidad:** si ves un dato personal **del paciente o de sus familiares** que quedó sin anonimizar
+  (nombre, documento, domicilio, teléfono), no lo copies a ningún lado y avisale al usuario el número de
+  paciente y la página. Los nombres de médicos y del personal de salud no son un problema: la monografía los
+  incluye, no hace falta avisar.
+- **Día 0:** la primera línea de la historia dice qué fecha es el día 0. Si no es el ingreso a UCI, contá los
+  días de la internación desde el ingreso a UCI que figura en el texto (restando los "[Día n]").
 - Nunca abras la carpeta `TesisPrivado`.
 
 ## Al final de una tanda

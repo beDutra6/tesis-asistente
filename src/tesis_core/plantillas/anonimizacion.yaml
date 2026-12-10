@@ -9,8 +9,8 @@ etiquetas_nombre: [Nombre, Nombres, Apellido, Apellidos, Paciente, Usuario, Nomb
 # "APELLIDO APELLIDO, NOMBRE Edad: 70 Sexo: F CI: ..."). Se toma como nombre lo que está antes, en mayúsculas.
 campos_tras_nombre: [Edad]
 
-# Firmas de profesionales ("Realizado por APELLIDO, NOMBRE - fecha", en mayúsculas y con coma): sus nombres se
-# borran en todo el documento.
+# Firmas de profesionales ("Ingresado por APELLIDO, NOMBRE - fecha"). Sus nombres NO se borran (la monografía
+# incluye a los médicos); la lista solo sirve para reconocer dónde termina cada campo.
 etiquetas_firma: [Realizado por, Firmado por, Creado por, Registrado por, Ingresado por, Modificado por,
   Validado por]
 

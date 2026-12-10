@@ -14,6 +14,9 @@ from pathlib import Path
 
 import yaml
 
+# Subir cuando cambia lo que se borra: los pacientes ya ingresados se vuelven a anonimizar solos.
+VERSION_ANONIMIZACION = 2
+
 MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
          "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
 
@@ -78,9 +81,9 @@ class Identidad:
     nombre_completo: str = ""
     documentos: set[str] = field(default_factory=set)  # solo dígitos
     historias: set[str] = field(default_factory=set)
-    profesionales: set[str] = field(default_factory=set)  # tokens de nombres de médicos/firmantes
     nacimiento: date | None = None
     referencia: date | None = None
+    referencia_es_ingreso: bool = False  # True si salió de una etiqueta de ingreso; si no, es la fecha más antigua
 
 
 @dataclass
@@ -145,14 +148,8 @@ def detectar(texto: str, cfg: Config) -> Identidad:
                 ident.nombre_completo = " ".join(tokens)
             ident.nombres.update(t.lower() for t in tokens)
 
-    # Firmas de profesionales: "Realizado por APELLIDO APELLIDO, NOMBRE - 01/02/2023"
-    if cfg.etiquetas_firma:
-        firmas = "|".join(re.escape(sin_tildes(e)) for e in cfg.etiquetas_firma)
-        for m in re.finditer(r"(?i:" + firmas + r")[ \t:]+([A-Z\u00d1' .]+,[ \t]*[A-Z\u00d1' .]+)", plano):
-            tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", m.group(1)) if len(t) >= 3
-                      and t.lower() not in comunes]
-            ident.profesionales.update(t.lower() for t in tokens)
-    ident.profesionales -= ident.nombres
+    # Los nombres de los profesionales (firmas) NO se borran: la monografía los incluye.
+
 
     for m in _patron_etiquetas(cfg.etiquetas_familiares).finditer(plano):
         tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", m.group(2)) if len(t) >= 3 and t[0].isupper()
@@ -182,6 +179,7 @@ def detectar(texto: str, cfg: Config) -> Identidad:
         fs = _fechas(m.group(2))
         if fs:
             ident.referencia = fs[0]
+            ident.referencia_es_ingreso = True
             break
     if ident.referencia is None:
         candidatas = [f for f in _fechas(plano) if f != ident.nacimiento and f.year >= 2015]
@@ -208,6 +206,19 @@ def _con_tilde(c: str) -> str:
             "n": "ñÑ", "c": "çÇ"}.get(c.lower(), "")
 
 
+# Partículas de apellido ("DE LOS", "Del", "Da") pegadas a un nombre borrado: también se borran, porque
+# junto con la edad y el sexo ayudan a identificar. Solo en mayúscula inicial o todo mayúsculas, para no
+# tocar texto clínico ("evolución de [PACIENTE]" no es un apellido).
+_PARTICULA = r"(?:DE|De|DEL|Del|DA|Da|DO|Do|DOS|Dos|VAN|Van|VON|Von)(?:[ \t]+(?:LA|La|la|LOS|Los|los|LAS|Las|las))?"
+_PARTICULA_ANTES = re.compile(r"(?<![\wÁÉÍÓÚáéíóúÑñ])" + _PARTICULA + r"[ \t]+(?=\[PACIENTE\])")
+_PARTICULA_ENTRE = re.compile(r"(\[PACIENTE\][ \t,]+)(?:" + _PARTICULA + r"|[Yy]|de|del|de la|de los|de las)[ \t]+(?=\[PACIENTE\])")
+
+
+def _sin_particulas(t: str) -> str:
+    t = _PARTICULA_ENTRE.sub(r"\1", t)
+    return _PARTICULA_ANTES.sub("", t)
+
+
 def _edad(nac: date, ref: date) -> int:
     return ref.year - nac.year - ((ref.month, ref.day) < (nac.month, nac.day))
 
@@ -231,7 +242,6 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
     p_nombre = _patron_etiquetas(cfg.etiquetas_nombre)
     p_doc = _patron_etiquetas(cfg.etiquetas_documento + cfg.etiquetas_historia)
     r_nombres = [_regex_nombre(t) for t in sorted(ident.nombres, key=len, reverse=True)]
-    r_prof = [_regex_nombre(t) for t in sorted(ident.profesionales, key=len, reverse=True)]
     r_docs = [_regex_digitos(d) for d in ident.documentos]
     r_hist = [_regex_digitos(h) for h in ident.historias]
 
@@ -256,8 +266,8 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         # 2) identificadores sueltos en cualquier parte del texto
         for r in r_nombres:
             t = r.sub("[PACIENTE]", t)
-        for r in r_prof:
-            t = r.sub("[PROFESIONAL]", t)
+        if r_nombres:
+            t = _sin_particulas(t)
         for r in r_docs:
             t = r.sub("[DOCUMENTO]", t)
         for r in r_hist:
@@ -272,7 +282,12 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         salida.append(t)
 
     if salida and ref:
-        salida[0] = f"[Día 0 = fecha de referencia (ingreso). Año: {ref.year}]\n" + salida[0]
+        if ident.referencia_es_ingreso:
+            aviso = f"[Día 0 = fecha de ingreso registrada en la historia. Año del día 0: {ref.year}]"
+        else:
+            aviso = (f"[Día 0 = la fecha más antigua de la historia, que puede ser anterior a esta internación. "
+                     f"Año del día 0: {ref.year}. Los días de la internación se cuentan desde su propio ingreso.]")
+        salida[0] = aviso + "\n" + salida[0]
 
     restos, detalle = verificar(salida, ident, p_nombre)
     return Resultado(salida, ident, restos, detalle)
@@ -290,9 +305,6 @@ def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None 
         for tok in ident.nombres:
             if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
                 detalle.append(f"nombre en página {i}")
-        for tok in ident.profesionales:
-            if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
-                detalle.append(f"nombre de profesional en página {i}")
         solo_dig = re.sub(r"[\s.\-‐–]", "", t)
         for d in ident.documentos | ident.historias:
             if d in solo_dig:
