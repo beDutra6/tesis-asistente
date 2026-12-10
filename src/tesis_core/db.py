@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS valores (
     actualizado TEXT NOT NULL,
     PRIMARY KEY (paciente, bloque, variable)
 );
+CREATE TABLE IF NOT EXISTS ediciones (       -- cambios hechos a mano desde la pantalla de pacientes
+    paciente TEXT NOT NULL,
+    clave    TEXT NOT NULL,
+    antes    TEXT,                           -- JSON {valor, pagina, nota} o NULL
+    despues  TEXT NOT NULL,                  -- JSON {valor, pagina, nota}
+    fecha    TEXT NOT NULL
+);
 DROP VIEW IF EXISTS datos;
 CREATE VIEW datos AS
     SELECT paciente, bloque, variable, bloque || '.' || variable AS clave,

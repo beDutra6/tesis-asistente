@@ -1,6 +1,6 @@
 ---
 name: visor-pacientes
-description: Mostrar los datos extraídos en una pantalla con el listado de pacientes (filtrable y ordenable, tipo tabla) y el detalle de cada paciente al hacer clic. Usar cuando el usuario quiera ver, revisar, recorrer o filtrar los datos cargados ("mostrame los datos", "quiero ver la tabla de pacientes", "abrí el visor", "cómo van los pacientes", "mostrame el paciente 3").
+description: Mostrar los datos extraídos en una pantalla con el listado de pacientes (filtrable y ordenable, tipo tabla) y el detalle de cada paciente al hacer clic, donde también se pueden corregir valores a mano. Usar cuando el usuario quiera ver, revisar, recorrer o filtrar los datos cargados ("mostrame los datos", "quiero ver la tabla de pacientes", "abrí el visor", "cómo van los pacientes", "mostrame el paciente 3").
 ---
 
 # Pantalla de pacientes
@@ -16,10 +16,14 @@ El usuario es médico y no es técnico: no le muestres rutas, comandos ni nombre
    - Clic en un paciente abre su detalle a la derecha, agrupado por secciones, con la página de la historia
      de donde salió cada dato. Las flechas ↑ ↓ pasan al paciente siguiente.
    - "Columnas" agrega a la tabla cualquier variable del diccionario.
+   - Para corregir un dato: clic sobre el valor en el detalle, cambiarlo y "Guardar". Se guarda al momento en
+     la base y queda marcado como "Corregido a mano en la pantalla" (con registro de valor anterior y nuevo).
+     APACHE II y SOFA se recalculan solos; no se editan.
 4. Si pidió un paciente puntual, decile que lo busque en la tabla o que escriba su número en el buscador.
 
-Privacidad, si pregunta: la pantalla es un archivo en su computadora, no se sube a internet. Solo tiene los
+Privacidad, si pregunta: la pantalla la sirve el mismo asistente, solo para el navegador de su computadora;
+nada se sube a internet ni se puede abrir desde otra computadora. Mientras Claude esté abierto se puede editar;
+si se cierra, la página deja de guardar (se vuelve a pedir y listo). Solo tiene los
 datos ya extraídos (sin nombres ni documentos de pacientes) y no incluye el texto de las historias.
 
-La pantalla muestra los datos del momento en que se abrió. Si después se cargan más pacientes, hay que
-volver a abrirla (pedime "abrí la pantalla de pacientes").
+Si después se cargan más pacientes, alcanza con recargar la página del navegador.

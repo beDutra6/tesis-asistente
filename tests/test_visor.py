@@ -69,3 +69,64 @@ def test_tabla_valores_compacta(tmp_path):
     # "apache" trae todas las variables del bloque que lo contienen; con_pagina agrega la página
     assert "apache_ii" in s.tabla(r, None, "apache").splitlines()[0]
     assert "(p. 391)" in s.tabla(r, "1", ["apache_ii_registrado"], con_pagina=True)
+
+
+def test_editar_guarda_marca_y_registra(tmp_path):
+    r = vault_ficticio(tmp_path)
+    res = visor.editar(r, "1", "generales.edad", "61", "", "")
+    assert res["ok"] and res["paciente"]["detalle"]["generales.edad"]["valor"] == 61
+    assert res["paciente"]["detalle"]["generales.edad"]["pagina"] == "1"  # conserva la página anterior
+    assert visor.MARCA_MANUAL in res["paciente"]["detalle"]["generales.edad"]["nota"]
+    assert visor.editar(r, "2", "generales.talla", "no_consta")["ok"]
+    nuevo = visor.editar(r, "2", "generales.peso", "80")["paciente"]["detalle"]["generales.peso"]
+    assert nuevo["pagina"] == "manual"
+    # errores claros, sin guardar
+    assert "fuera de rango" in visor.editar(r, "1", "generales.edad", "300")["error"]
+    assert not visor.editar(r, "1", "apache_ii.apache_ii", "10")["ok"]  # calculado: no se edita
+    assert not visor.editar(r, "99", "generales.edad", "40")["ok"]
+    con = db.conectar(r)
+    hist = con.execute("SELECT paciente, clave, antes, despues FROM ediciones ORDER BY rowid").fetchall()
+    con.close()
+    assert [(h["paciente"], h["clave"]) for h in hist] == [("001", "generales.edad"), ("002", "generales.talla"),
+                                                          ("002", "generales.peso")]
+    assert json.loads(hist[0]["antes"])["valor"] == 58 and json.loads(hist[0]["despues"])["valor"] == 61
+
+
+def test_servidor_local_con_codigo(tmp_path):
+    import urllib.error
+    import urllib.request
+
+    r = vault_ficticio(tmp_path)
+    srv = visor.Servidor(r).en_segundo_plano()
+    try:
+        base = f"http://127.0.0.1:{srv.puerto}"
+        pagina = urllib.request.urlopen(srv.url).read().decode("utf-8")
+        assert srv.token in pagina and '"editable": {"token"' in pagina
+
+        def post(token, cuerpo, host=None):
+            req = urllib.request.Request(base + "/guardar", data=json.dumps(cuerpo).encode(), method="POST",
+                                         headers={"Content-Type": "application/json", "X-Token": token})
+            if host:
+                req.add_header("Host", host)
+            try:
+                return json.loads(urllib.request.urlopen(req).read())
+            except urllib.error.HTTPError as e:
+                return {"codigo": e.code}
+
+        assert post(srv.token, {"paciente": "1", "clave": "sofa.plaquetas", "valor": "150", "pagina": "20"})["ok"]
+        assert post("otro", {"paciente": "1", "clave": "sofa.plaquetas", "valor": "1"}) == {"codigo": 403}
+        assert post(srv.token, {"paciente": "1", "clave": "sofa.plaquetas", "valor": "1"},
+                    host="malicioso.com") == {"codigo": 403}
+        for url in (base + "/", base + "/?t=otro"):
+            try:
+                urllib.request.urlopen(url)
+                raise AssertionError("debió rechazar")
+            except urllib.error.HTTPError as e:
+                assert e.code == 404
+        con = db.conectar(r)
+        assert json.loads(con.execute("SELECT valor FROM valores WHERE paciente='001' AND variable='plaquetas'")
+                          .fetchone()[0]) == 150
+        con.close()
+    finally:
+        srv.cerrar()
+    assert srv.httpd.server_address[0] == "127.0.0.1"
