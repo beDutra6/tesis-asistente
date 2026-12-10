@@ -68,3 +68,5 @@ Por cada sección: armala, mostrala resumida, pedí un sí (o correcciones) y re
 ## Al final
 Una línea: la guía está lista y se puede corregir en cualquier momento ("cambiá el estilo de citas",
 "agregá a la lista de control…"). Ofrecé empezar por la sección que quiera.
+
+**Si alguna herramienta de este skill no aparece:** el plugin se actualizó pero Claude sigue usando la versión anterior. Pedile en una línea que cierre Claude por completo (también desde el ícono junto al reloj, "Salir") y lo vuelva a abrir. No digas que falta algo en el plugin ni lo reemplaces con documentos para pasarle a otro.

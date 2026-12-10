@@ -34,3 +34,5 @@ Según lo que sea, y solo con su sí:
 Después, `anotar_bitacora` tipo `decision` con el qué y el porqué.
 Si quedó abierto (tiene que consultarlo con el tutor, buscar un dato), `anotar_bitacora` tipo `pendiente`.
 Si fue solo una duda resuelta sin decisión, `anotar_bitacora` tipo `consulta` con la conclusión en una línea.
+
+**Si alguna herramienta de este skill no aparece:** el plugin se actualizó pero Claude sigue usando la versión anterior. Pedile en una línea que cierre Claude por completo (también desde el ícono junto al reloj, "Salir") y lo vuelva a abrir. No digas que falta algo en el plugin ni lo reemplaces con documentos para pasarle a otro.

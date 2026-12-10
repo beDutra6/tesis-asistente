@@ -47,3 +47,5 @@ multivariados con muestras chicas o pocos eventos, salvo que lo pida.
 
 ## Respuestas sobre resultados
 Breves y en tabla (skill `datos-en-sesion`). Sin interpretar de más: lo que el dato dice y su denominador.
+
+**Si alguna herramienta de este skill no aparece:** el plugin se actualizó pero Claude sigue usando la versión anterior. Pedile en una línea que cierre Claude por completo (también desde el ícono junto al reloj, "Salir") y lo vuelva a abrir. No digas que falta algo en el plugin ni lo reemplaces con documentos para pasarle a otro.

@@ -29,3 +29,5 @@ forma de contar, algo que no se puede hacer), preguntá en una línea, sin expli
 `estado_inicial` trae las reglas guardadas. Respetalas en todo: mandan sobre lo que dicen los otros skills,
 salvo que una regla pida algo que ponga en riesgo la privacidad de los pacientes o invente datos. En ese caso,
 explicá el problema en una línea y preguntá.
+
+**Si alguna herramienta de este skill no aparece:** el plugin se actualizó pero Claude sigue usando la versión anterior. Pedile en una línea que cierre Claude por completo (también desde el ícono junto al reloj, "Salir") y lo vuelva a abrir. No digas que falta algo en el plugin ni lo reemplaces con documentos para pasarle a otro.

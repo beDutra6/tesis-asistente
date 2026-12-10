@@ -38,3 +38,5 @@ Si lo deja para después, `anotar_bitacora` tipo `pendiente`: "Completar <variab
 
 ## Al terminar
 Cuando diga que las variables están bien: `confirmar_variables`.
+
+**Si alguna herramienta de este skill no aparece:** el plugin se actualizó pero Claude sigue usando la versión anterior. Pedile en una línea que cierre Claude por completo (también desde el ícono junto al reloj, "Salir") y lo vuelva a abrir. No digas que falta algo en el plugin ni lo reemplaces con documentos para pasarle a otro.
