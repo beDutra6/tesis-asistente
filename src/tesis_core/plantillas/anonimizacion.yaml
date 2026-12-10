@@ -5,6 +5,15 @@
 # Campos cuyo valor es el nombre del paciente. Sus palabras se borran en TODO el documento.
 etiquetas_nombre: [Nombre, Nombres, Apellido, Apellidos, Paciente, Usuario, Nombre del paciente]
 
+# Campos que en el encabezado van justo DESPUÉS del nombre sin etiqueta (formato Geo Salud:
+# "APELLIDO APELLIDO, NOMBRE Edad: 70 Sexo: F CI: ..."). Se toma como nombre lo que está antes, en mayúsculas.
+campos_tras_nombre: [Edad]
+
+# Firmas de profesionales ("Realizado por APELLIDO, NOMBRE - fecha", en mayúsculas y con coma): sus nombres se
+# borran en todo el documento.
+etiquetas_firma: [Realizado por, Firmado por, Creado por, Registrado por, Ingresado por, Modificado por,
+  Validado por]
+
 # Campos con documento de identidad.
 etiquetas_documento: [C.I., CI, Cédula, Cédula de identidad, Documento, Doc., Nro. documento]
 

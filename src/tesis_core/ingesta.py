@@ -212,6 +212,8 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
     usados = {int(c["id"]) for c in claves.values()}
     con = db.conectar(r)
     ya = {f["id"] for f in con.execute("SELECT id FROM pacientes")}
+    # los que quedaron en "revisar" se vuelven a procesar solos (por si se ajustó la anonimización)
+    a_revisar = {f["id"] for f in con.execute("SELECT id FROM pacientes WHERE anonimizacion='revisar'")}
     resumen = []
     try:
         for g in grupos:
@@ -226,7 +228,7 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                 continue
             anterior = claves.get(g.clave)
             cambiaron = bool(anterior) and anterior.get("archivo") != g.nombres
-            if anterior and anterior["id"] in ya and not rehacer and not cambiaron:
+            if anterior and anterior["id"] in ya and not rehacer and not cambiaron and anterior["id"] not in a_revisar:
                 resumen.append({"paciente": anterior["id"], "resultado": "ya ingresado"})
                 continue
             paginas_por = [extraer_paginas(p, motor) for p in g.archivos]

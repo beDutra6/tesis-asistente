@@ -56,10 +56,17 @@ class Config:
     etiquetas_familiares: list[str]
     palabras_comunes: list[str]
     nombres_extra: list[str] = field(default_factory=list)
+    campos_tras_nombre: list[str] = field(default_factory=list)
+    etiquetas_firma: list[str] = field(default_factory=list)
 
     @classmethod
     def cargar(cls, ruta: Path) -> "Config":
         d = yaml.safe_load(ruta.read_text(encoding="utf-8")) or {}
+        # Las claves que falten (configuraciones creadas con una versión anterior) toman el valor de la plantilla.
+        from importlib import resources
+        base = yaml.safe_load(resources.files("tesis_core.plantillas").joinpath("anonimizacion.yaml")
+                              .read_text(encoding="utf-8")) or {}
+        d = {**base, **{k: v for k, v in d.items() if v is not None}}
         cfg = cls(**{k: list(d.get(k) or []) for k in cls.__dataclass_fields__})
         _TODAS[:] = [e for k in cls.__dataclass_fields__ if k.startswith("etiquetas_") for e in getattr(cfg, k)]
         return cfg
@@ -71,6 +78,7 @@ class Identidad:
     nombre_completo: str = ""
     documentos: set[str] = field(default_factory=set)  # solo dígitos
     historias: set[str] = field(default_factory=set)
+    profesionales: set[str] = field(default_factory=set)  # tokens de nombres de médicos/firmantes
     nacimiento: date | None = None
     referencia: date | None = None
 
@@ -122,6 +130,30 @@ def detectar(texto: str, cfg: Config) -> Identidad:
             ident.nombre_completo = " ".join(tokens)
         ident.nombres.update(t.lower() for t in tokens)
 
+    # Nombre sin etiqueta, al principio de la línea y justo antes de un campo como "Edad:" (formato Geo Salud:
+    # "APELLIDO APELLIDO, NOMBRE Edad: 70 Sexo: F CI: ..."). Solo en mayúsculas y con coma, para no tomar texto
+    # clínico ("PACIENTE ESTABLE Edad: 60").
+    if cfg.campos_tras_nombre:
+        campos = "|".join(re.escape(sin_tildes(c)) for c in cfg.campos_tras_nombre)
+        for m in re.finditer(r"(?m)^[ \t]*([^\n:]{3,80}?)[ \t]+(?:" + campos + r")[ \t]*:", plano):
+            valor = m.group(1).strip()
+            # "APELLIDOS, NOMBRES": mayúsculas y con coma
+            if not re.fullmatch(r"[A-Z\u00d1' .\-]+,[A-Z\u00d1' .\-]+", valor) or not re.search(r"[A-Z]{3}", valor):
+                continue
+            tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", valor) if len(t) >= 3 and t.lower() not in comunes]
+            if tokens and not ident.nombre_completo:
+                ident.nombre_completo = " ".join(tokens)
+            ident.nombres.update(t.lower() for t in tokens)
+
+    # Firmas de profesionales: "Realizado por APELLIDO APELLIDO, NOMBRE - 01/02/2023"
+    if cfg.etiquetas_firma:
+        firmas = "|".join(re.escape(sin_tildes(e)) for e in cfg.etiquetas_firma)
+        for m in re.finditer(r"(?i:" + firmas + r")[ \t:]+([A-Z\u00d1' .]+,[ \t]*[A-Z\u00d1' .]+)", plano):
+            tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", m.group(1)) if len(t) >= 3
+                      and t.lower() not in comunes]
+            ident.profesionales.update(t.lower() for t in tokens)
+    ident.profesionales -= ident.nombres
+
     for m in _patron_etiquetas(cfg.etiquetas_familiares).finditer(plano):
         tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", m.group(2)) if len(t) >= 3 and t[0].isupper()
                   and t.lower() not in comunes]
@@ -172,7 +204,8 @@ def _regex_nombre(token: str) -> re.Pattern:
 
 
 def _con_tilde(c: str) -> str:
-    return {"a": "áÁ", "e": "éÉ", "i": "íÍ", "o": "óÓ", "u": "úüÚÜ", "n": "ñÑ"}.get(c.lower(), "")
+    return {"a": "áàâäÁÀÂÄ", "e": "éèêëÉÈÊË", "i": "íìîïÍÌÎÏ", "o": "óòôöÓÒÔÖ", "u": "úùûüÚÙÛÜ",
+            "n": "ñÑ", "c": "çÇ"}.get(c.lower(), "")
 
 
 def _edad(nac: date, ref: date) -> int:
@@ -198,6 +231,7 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
     p_nombre = _patron_etiquetas(cfg.etiquetas_nombre)
     p_doc = _patron_etiquetas(cfg.etiquetas_documento + cfg.etiquetas_historia)
     r_nombres = [_regex_nombre(t) for t in sorted(ident.nombres, key=len, reverse=True)]
+    r_prof = [_regex_nombre(t) for t in sorted(ident.profesionales, key=len, reverse=True)]
     r_docs = [_regex_digitos(d) for d in ident.documentos]
     r_hist = [_regex_digitos(h) for h in ident.historias]
 
@@ -222,6 +256,8 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         # 2) identificadores sueltos en cualquier parte del texto
         for r in r_nombres:
             t = r.sub("[PACIENTE]", t)
+        for r in r_prof:
+            t = r.sub("[PROFESIONAL]", t)
         for r in r_docs:
             t = r.sub("[DOCUMENTO]", t)
         for r in r_hist:
@@ -254,12 +290,18 @@ def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None 
         for tok in ident.nombres:
             if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
                 detalle.append(f"nombre en página {i}")
+        for tok in ident.profesionales:
+            if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
+                detalle.append(f"nombre de profesional en página {i}")
         solo_dig = re.sub(r"[\s.\-‐–]", "", t)
         for d in ident.documentos | ident.historias:
             if d in solo_dig:
                 detalle.append(f"número identificador en página {i}")
         if _CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t):
             detalle.append(f"patrón de documento/contacto en página {i}")
-        if _FECHA_NUM.search(t) or _FECHA_ISO.search(t) or _FECHA_TXT.search(t):
+        # solo cuenta si es una fecha válida ("0.8/12" o "7.2/35" son valores clínicos, no fechas)
+        if (any(_parse_fecha(m, "num") for m in _FECHA_NUM.finditer(t))
+                or any(_parse_fecha(m, "iso") for m in _FECHA_ISO.finditer(t))
+                or any(_parse_fecha(m, "txt") for m in _FECHA_TXT.finditer(t))):
             detalle.append(f"fecha sin convertir en página {i}")
     return len(detalle), detalle
