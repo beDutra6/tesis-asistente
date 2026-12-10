@@ -186,3 +186,123 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
     finally:
         con.close()
     return resumen
+
+
+def _mismo(a: Path, b: Path) -> bool:
+    return a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+
+
+def importar(r: Rutas, origen: Path, motor: str = "rapido", progreso=print) -> dict:
+    """Copia a la carpeta privada de originales los PDF de `origen` (un PDF o una carpeta) e ingresa los
+    pacientes nuevos. Respeta la misma organización que `agrupar` (subcarpetas, partes entre paréntesis,
+    referencias). Devuelve un resumen SIN datos personales: ni nombres de archivo ni rutas."""
+    origen = Path(origen).expanduser()
+    if not origen.exists():
+        raise FileNotFoundError("No existe la carpeta o archivo indicado.")
+    r_orig = r.originales.resolve()
+    o = origen.resolve()
+    if o == r_orig or o.is_relative_to(r_orig) or o.is_relative_to(r.vault.resolve()):
+        raise ValueError("Indicá la carpeta donde están los PDF descargados, no el Vault ni la carpeta privada.")
+    # Cada paciente importado queda en su propia subcarpeta, para que no se mezcle con otros por el nombre.
+    if origen.is_file():
+        if origen.suffix.lower() != ".pdf":
+            raise ValueError("El archivo indicado no es un PDF.")
+        copias = [(origen, r.originales / origen.stem.strip() / origen.name)]
+    else:
+        copias = []
+        grupos, _ = agrupar(origen)
+        for g in grupos:
+            sub = g.clave.rstrip("/") if g.clave.endswith("/") else g.archivos[0].stem.strip()
+            copias += [(p, r.originales / sub / p.name) for p in g.archivos]
+        for item in origen.iterdir():
+            pdfs = ([item] if _es_pdf(item) and es_referencia(item) else
+                    [p for p in item.iterdir() if _es_pdf(p) and
+                     (_plano(item.name) == CARPETA_REFERENCIAS or es_referencia(p))] if item.is_dir() else [])
+            copias += [(p, r.originales / CARPETA_REFERENCIAS / p.name) for p in pdfs]
+        if not copias:
+            raise FileNotFoundError("No hay PDF en la carpeta indicada.")
+    choques = sum(1 for a, b in copias if b.exists() and not _mismo(a, b))
+    if choques:
+        raise ValueError(f"{choques} archivo(s) ya existen en originales con el mismo nombre y distinto contenido. "
+                         "Renombralos antes de importar.")
+    nuevos = 0
+    for a, b in copias:
+        if not b.exists():
+            b.parent.mkdir(parents=True, exist_ok=True)
+            b.write_bytes(a.read_bytes())
+            nuevos += 1
+    # qué grupos de originales corresponden a lo importado
+    destinos = {b.resolve() for _, b in copias}
+    grupos, _ = agrupar(r.originales)
+    claves_importadas = {g.clave for g in grupos if any(p.resolve() in destinos for p in g.archivos)}
+    resumen = ingestar(r, None, motor, False, progreso)
+    ids = {fila["id"] for k, fila in _leer_claves(r).items() if k in claves_importadas}
+    con = db.conectar(r)
+    try:
+        estado = {f["id"]: f for f in con.execute("SELECT id, paginas, anonimizacion FROM pacientes")}
+    finally:
+        con.close()
+    pacientes = []
+    for item in resumen:
+        if item["paciente"] not in ids:
+            continue
+        if "resultado" in item:  # ya estaba ingresado
+            f = estado[item["paciente"]]
+            item = {"paciente": item["paciente"], "resultado": "ya ingresado", "paginas": f["paginas"],
+                    "anonimizacion": f["anonimizacion"]}
+        pacientes.append(item)
+    return {"archivos_copiados": nuevos,
+            "referencias_sin_ingresar": sum(1 for _, b in copias if b.parent.name == CARPETA_REFERENCIAS),
+            "pacientes": pacientes}
+
+
+def estado_general(r: Rutas) -> dict:
+    """Resumen para el inicio de una sesión, SIN datos personales: si está configurado, cuántas historias
+    esperan ser cargadas y cómo van los pacientes. No crea nada."""
+    if not (r.vault.exists() and r.originales.exists()):
+        return {"configurado": False}
+    grupos, referencias = agrupar(r.originales)
+    claves = _leer_claves(r)
+    sin_cargar = sum(1 for g in grupos if g.clave not in claves)
+    pacientes: dict[str, int] = {}
+    revisar = []
+    if r.db.exists():
+        con = db.conectar(r)
+        try:
+            for f in con.execute("SELECT id, estado, anonimizacion FROM pacientes ORDER BY id"):
+                pacientes[f["estado"]] = pacientes.get(f["estado"], 0) + 1
+                if f["anonimizacion"] == "revisar":
+                    revisar.append(f["id"])
+        finally:
+            con.close()
+    return {"configurado": True, "historias_sin_cargar": sin_cargar, "referencias": referencias,
+            "pacientes": pacientes, "anonimizacion_a_revisar": revisar}
+
+
+def buscar_numero(r: Rutas, texto: str) -> list[str]:
+    """Busca, en la tabla privada, qué número de paciente corresponde a un nombre o archivo que dijo el usuario.
+    Devuelve SOLO los números (nunca el nombre ni el archivo)."""
+    palabras = [w for w in re.split(r"\W+", _plano(texto)) if len(w) > 1]
+    if not palabras:
+        return []
+    ids = []
+    for fila in _leer_claves(r).values():
+        base = _plano(" ".join(str(fila.get(k, "")) for k in ("grupo", "archivo", "nombre_detectado")))
+        if all(w in base for w in palabras):
+            ids.append(fila["id"])
+    return sorted(set(ids))
+
+
+def abrir_carpeta(r: Rutas) -> None:
+    """Abre la carpeta de historias en el explorador de archivos del sistema."""
+    import os
+    import subprocess
+    import sys
+
+    r.originales.mkdir(parents=True, exist_ok=True)
+    if sys.platform.startswith("win"):
+        os.startfile(r.originales)  # type: ignore[attr-defined]
+    elif sys.platform == "darwin":
+        subprocess.run(["open", str(r.originales)], check=False)
+    else:
+        subprocess.run(["xdg-open", str(r.originales)], check=False)

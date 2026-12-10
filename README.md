@@ -27,6 +27,11 @@ GitHub → URL de este repo → instalar `tesis-asistente`.
 
 **Solo CLI:** `uv tool install git+https://github.com/beDutra6/tesis-asistente` → comando `tesis`.
 
+## Para el médico
+
+Ver [INSTALAR.md](INSTALAR.md): un solo mensaje instala todo y arranca la bienvenida, que arma las
+carpetas y lo guía paso a paso. Después alcanza con pedir "extraé los datos del paciente 5".
+
 ## Uso
 
 ```bash

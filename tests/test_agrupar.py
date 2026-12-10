@@ -86,3 +86,59 @@ def test_parte_agregada_despues_reprocesa(r):
     segundo = ingestar(r, progreso=lambda *_: None)
     assert segundo[0]["paciente"] == "001" and segundo[0]["paginas"] == 3 and "aviso" in segundo[0]
     assert segundo[1] == {"paciente": "002", "resultado": "ya ingresado"}
+
+
+def test_importar_desde_carpeta_externa(tmp_path):
+    from tesis_core.ingesta import importar
+    descargas = tmp_path / "descargas"
+    _armar(descargas)
+    rr = rutas(tmp_path / "TesisVault", tmp_path / "TesisPrivado")
+    inicializar(rr)
+    res = importar(rr, descargas, progreso=lambda *_: None)
+    assert res["archivos_copiados"] == 6 and res["referencias_sin_ingresar"] == 2
+    assert [(x["paciente"], x["paginas"], x["anonimizacion"]) for x in res["pacientes"]] == [
+        ("001", 3, "ok"), ("002", 4, "ok")]
+    salida = str(res)
+    assert "Lopez" not in salida and "suarez" not in salida and "descargas" not in salida
+    # cada paciente en su subcarpeta; referencias aparte
+    assert (rr.originales / "HC Lopez" / "HC Lopez (DO).pdf").exists()
+    assert (rr.originales / "referencias" / "Registro TQT percutánea.pdf").exists()
+    # importar de nuevo no duplica
+    otra = importar(rr, descargas, progreso=lambda *_: None)
+    assert otra["archivos_copiados"] == 0
+    assert [(x["paciente"], x["resultado"]) for x in otra["pacientes"]] == [("001", "ya ingresado"),
+                                                                           ("002", "ya ingresado")]
+    # un solo PDF nuevo
+    nuevo = escribir_pdf(tmp_path / "otro" / "HC Nueva.pdf", ENC_SUAREZ, [["INGRESO A UCI"]])
+    assert [x["paciente"] for x in importar(rr, nuevo, progreso=lambda *_: None)["pacientes"]] == ["003"]
+
+
+def test_importar_no_acepta_carpeta_privada(r):
+    from tesis_core.ingesta import importar
+    with pytest.raises(ValueError):
+        importar(r, r.originales, progreso=lambda *_: None)
+
+
+def test_estado_general_y_numero(tmp_path):
+    from tesis_core.ingesta import buscar_numero, estado_general
+    rr = rutas(tmp_path / "TesisVault", tmp_path / "TesisPrivado")
+    assert estado_general(rr) == {"configurado": False}
+    inicializar(rr)
+    _armar(rr.originales)
+    e = estado_general(rr)
+    assert e["configurado"] and e["historias_sin_cargar"] == 2 and e["referencias"] == 2
+    ingestar(rr, progreso=lambda *_: None)
+    e = estado_general(rr)
+    assert e["historias_sin_cargar"] == 0 and e["pacientes"] == {"pendiente": 2}
+    assert e["anonimizacion_a_revisar"] == []
+    assert buscar_numero(rr, "López") == ["001"]
+    assert buscar_numero(rr, "diego suarez") == ["002"]
+    assert buscar_numero(rr, "Gómez") == []
+
+
+def test_herramientas_mcp_registradas():
+    import asyncio
+    from tesis_core.mcp_server import app
+    nombres = {t.name for t in asyncio.run(app.list_tools())}
+    assert {"estado_inicial", "abrir_carpeta_historias", "importar_historias", "numero_de_paciente",
+            "ingestar_historias"} <= nombres

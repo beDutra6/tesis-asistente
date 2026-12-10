@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import servicio as s
-from .ingesta import ingestar
+from .ingesta import importar, ingestar
 from .vault import inicializar, rutas
 
 
@@ -31,6 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("carpeta", nargs="?")
     p.add_argument("--motor", choices=["rapido", "docling"], default="rapido")
     p.add_argument("--rehacer", action="store_true", help="Vuelve a procesar pacientes ya ingresados")
+    p = sub.add_parser("importar", help="Copia los PDF de una carpeta (o un PDF) a originales e ingresa los nuevos")
+    p.add_argument("origen")
+    p.add_argument("--motor", choices=["rapido", "docling"], default="rapido")
     p = sub.add_parser("pacientes", help="Lista pacientes y su estado")
     p.add_argument("--estado", choices=["pendiente", "en_proceso", "completo"])
     p = sub.add_parser("mapa", help="Índice de páginas de un paciente")
@@ -74,6 +77,14 @@ def main(argv: list[str] | None = None) -> int:
             res = ingestar(r, Path(a.carpeta) if a.carpeta else None, a.motor, a.rehacer)
             revisar = [x["paciente"] for x in res if x.get("anonimizacion") == "revisar"]
             print(f"\n{len(res)} pacientes. Anonimización a revisar: {', '.join(revisar) if revisar else 'ninguno'}")
+        elif a.cmd == "importar":
+            inicializar(r)
+            res = importar(r, Path(a.origen), a.motor)
+            print(f"\n{res['archivos_copiados']} archivos copiados, "
+                  f"{res['referencias_sin_ingresar']} referencias sin ingresar.")
+            for x in res["pacientes"]:
+                print(f"Paciente {x['paciente']}: {x.get('paginas')} páginas, anonimización {x.get('anonimizacion')}"
+                      + (" (ya estaba ingresado)" if x.get("resultado") else ""))
         elif a.cmd == "pacientes":
             for x in s.pacientes(r, a.estado):
                 print(f"Paciente {x['id']}  {x['estado']:<11} {x['paginas']:>4} págs  "

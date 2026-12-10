@@ -1,6 +1,6 @@
 ---
 name: extraccion-historias
-description: Extraer las variables de la monografía de las historias clínicas anonimizadas del Vault, un paciente a la vez. Usar cuando el usuario pida extraer, cargar, completar o revisar datos de pacientes ("extraé el paciente 005", "seguí con los pendientes").
+description: Extraer las variables de la monografía de las historias clínicas, un paciente a la vez, haciendo antes todo lo necesario (preparar, cargar y anonimizar los PDF). Usar cuando el usuario pida extraer, cargar, completar o revisar datos de pacientes ("extraé los datos del paciente 5", "extraé a Pérez", "seguí con los pendientes", "cargá las historias nuevas").
 ---
 
 # Extracción de variables de historias clínicas
@@ -8,9 +8,23 @@ description: Extraer las variables de la monografía de las historias clínicas 
 Trabajás con el Vault local de la monografía (traqueostomía percutánea guiada por FBC). El texto ya está
 anonimizado. Usás las herramientas del MCP `tesis` (o el comando `tesis` en terminal, con los mismos nombres).
 
-## Antes de empezar
-1. `ver_diccionario` — leé las reglas y todas las variables. No cargues nada fuera del diccionario.
-2. `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá primero los que quedaron en proceso.
+El usuario es médico y no es técnico: hablale simple, sin rutas, comandos, nombres de herramientas ni
+palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
+
+## Antes de empezar (siempre, sin pedirle nada al usuario)
+1. `estado_inicial`.
+   - Si no está configurado → seguí el skill `bienvenida` y volvé acá cuando haya historias cargadas.
+   - Si hay `historias_sin_cargar` → `ingestar_historias` y contale en una línea qué pacientes nuevos hay.
+   - Si te dijo en qué carpeta están los PDF → `importar_historias` con esa carpeta (no repitas la ruta).
+2. ¿Qué paciente? Si dijo un número, usalo ("5" = 001… con tres cifras: 005). Si dijo un nombre o un
+   archivo, usá `numero_de_paciente` y desde ahí hablá solo de "Paciente 00N", sin repetir el nombre.
+   Si no dijo ninguno, seguí con los pendientes.
+3. **Anonimización:** si ese paciente figura en `anonimizacion_a_revisar` (o la carga dijo `revisar`), no lo
+   leas. Explicale en simple que el programa no pudo confirmar que se borraron todos sus datos personales y
+   que hay que revisarlo antes (quien le instaló el asistente). Ofrecé seguir con otro paciente.
+4. `ver_diccionario` — leé las reglas y todas las variables. No cargues nada fuera del diccionario.
+5. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
+   primero los que quedaron en proceso.
 
 ## Por cada paciente (uno a la vez)
 1. `ver_paciente` — qué hay cargado y qué falta (para retomar sin repetir).
@@ -40,5 +54,6 @@ anonimizado. Usás las herramientas del MCP `tesis` (o el comando `tesis` en ter
 - Nunca abras la carpeta `TesisPrivado`.
 
 ## Al final de una tanda
-`reporte_calidad` y un resumen corto al usuario: pacientes completados, variables con muchos `no_consta`,
-puntajes incompletos y dudas.
+`reporte_calidad` y un resumen corto al usuario, en lenguaje clínico y sin jerga técnica: pacientes
+completados, datos que no figuraban en la historia, puntajes que no se pudieron calcular y dudas para que él
+confirme mirando la historia.

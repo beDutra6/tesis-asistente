@@ -5,18 +5,22 @@ No expone la carpeta privada ni la ingesta de originales con datos: la ingesta d
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from mcp.server import MCPServer
 
 from . import servicio as s
-from .ingesta import ingestar
+from .ingesta import abrir_carpeta, buscar_numero, estado_general, importar, ingestar
 from .vault import inicializar, rutas
 
 INSTRUCCIONES = """Vault local de la monografía (traqueostomía percutánea guiada por FBC, serie de casos en UCI).
 Todo el texto está anonimizado. Los pacientes se nombran "Paciente 001". Las fechas son días relativos
 ("[Día 5]" = 5 días después del ingreso). Reglas: no inventar datos (usar no_consta), citar la página de origen,
 no inventar siglas. Antes de extraer, leé el diccionario con `diccionario`. Usá `mapa` y `buscar` para ubicar
-páginas en lugar de leer la historia completa."""
+páginas en lugar de leer la historia completa.
+Al comenzar cada conversación llamá a `estado_inicial`. Si no está configurado, seguí el skill `bienvenida`
+antes que cualquier otra cosa. El usuario es médico y no técnico: nunca le muestres rutas, comandos ni
+nombres de herramientas."""
 
 app = MCPServer("tesis", instructions=INSTRUCCIONES)
 
@@ -34,6 +38,34 @@ def _ok(fn, *a, **k) -> str:
 
 
 @app.tool()
+def estado_inicial() -> str:
+    """Llamar al comenzar. Dice si la herramienta ya está configurada, cuántas historias esperan ser cargadas y
+    cómo van los pacientes (pendiente / en_proceso / completo). No crea nada ni muestra datos personales."""
+    return _ok(estado_general, _r())
+
+
+@app.tool()
+def abrir_carpeta_historias() -> str:
+    """Crea las carpetas si faltan y abre en la pantalla del usuario la carpeta donde tiene que dejar los PDF
+    de las historias clínicas (en el Finder o el Explorador de archivos)."""
+    r = _r()
+    inicializar(r)
+    try:
+        abrir_carpeta(r)
+    except OSError:
+        return f"No pude abrir la carpeta. Está en: {r.originales}"
+    return "Listo: se abrió la carpeta de historias en la pantalla del usuario."
+
+
+@app.tool()
+def numero_de_paciente(texto: str) -> str:
+    """Si el usuario nombra a un paciente por su nombre o por el nombre del archivo, devuelve su número
+    (ej. 004). La búsqueda se hace localmente y devuelve SOLO el número, nunca datos personales."""
+    ids = buscar_numero(_r(), texto)
+    return ", ".join(ids) if ids else "No encontré ningún paciente con eso."
+
+
+@app.tool()
 def preparar_vault() -> str:
     """Crea el Vault y la carpeta privada si no existen. Devuelve las rutas."""
     r = _r()
@@ -48,6 +80,18 @@ def ingestar_historias(motor: str = "rapido", rehacer: bool = False) -> str:
     r = _r()
     inicializar(r)
     return _ok(ingestar, r, None, motor, rehacer, lambda *_: None)
+
+
+@app.tool()
+def importar_historias(carpeta: str, motor: str = "rapido") -> str:
+    """Trae las historias de un paciente (o de varios) e ingresa las nuevas, todo en un paso: crea el Vault si
+    falta, copia los PDF de `carpeta` (una carpeta o un PDF) a la carpeta privada, los anonimiza y los carga.
+    Varios PDF del mismo paciente se unen solos (subcarpeta propia o mismo nombre con una parte entre
+    paréntesis, como "Historia (DO).pdf"). Los archivos que empiezan con "Registro" se guardan como referencia
+    y no se ingresan. Devuelve el número de cada paciente y el estado de su anonimización, sin datos personales."""
+    r = _r()
+    inicializar(r)
+    return _ok(importar, r, Path(carpeta), motor, lambda *_: None)
 
 
 @app.tool()
