@@ -29,6 +29,33 @@ formato o de criterio), preguntale en una línea: "¿Querés que aplique siempre
 app = MCPServer("tesis", instructions=INSTRUCCIONES)
 
 
+def _version_en_disco() -> str | None:
+    """Versión del plugin según su plugin.json en disco (cambia apenas se actualiza el plugin)."""
+    import os
+    raiz = os.environ.get("CLAUDE_PLUGIN_ROOT")
+    candidatos = [Path(raiz)] if raiz else []
+    candidatos.append(Path(__file__).resolve().parents[2])  # instalación editable: raíz del repo
+    for c in candidatos:
+        p = c / ".claude-plugin" / "plugin.json"
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8")).get("version")
+            except (OSError, ValueError):
+                return None
+    return None
+
+
+def _version_cargada() -> str:
+    try:
+        from importlib.metadata import version
+        return version("tesis-asistente")
+    except Exception:  # noqa: BLE001
+        return _version_en_disco() or "desconocida"
+
+
+VERSION_CARGADA = _version_cargada()
+
+
 def _r():
     return rutas()
 
@@ -49,11 +76,13 @@ def estado_inicial() -> str:
         from . import monografia as m
         r = _r()
         e = estado_general(r)
-        try:
-            from importlib.metadata import version
-            e["version_asistente"] = version("tesis-asistente")
-        except Exception:  # noqa: BLE001
-            pass
+        e["version_asistente"] = VERSION_CARGADA
+        nueva = _version_en_disco()
+        if nueva and nueva != VERSION_CARGADA:
+            e["ATENCION"] = (f"El plugin se actualizó a la versión {nueva}, pero sigue funcionando la {VERSION_CARGADA}: "
+                             "faltan herramientas nuevas. Pedile al usuario que cierre Claude por completo (también "
+                             "desde el ícono junto al reloj, 'Salir') y lo vuelva a abrir. No le digas que falta algo "
+                             "en el plugin.")
         if e.get("configurado"):
             e["reglas"] = m.resumen_reglas(r) or "Sin reglas guardadas."
             e["monografia_guia_lista"] = m.estado(r)["lista"]
