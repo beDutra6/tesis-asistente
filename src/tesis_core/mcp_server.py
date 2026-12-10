@@ -170,6 +170,23 @@ def exportar_dataset() -> str:
     return _ok(s.exportar, _r())
 
 
+@app.tool()
+def abrir_visor() -> str:
+    """Genera y abre en el navegador de la computadora una pantalla con el listado de pacientes (filtrable y
+    ordenable) y el detalle de cada uno. Es un archivo local: solo tiene los datos ya extraídos (anonimizados),
+    no se sube a internet. Para ver datos nuevos, volver a llamarla."""
+    from . import visor
+
+    def _abrir():
+        ruta = visor.generar(_r())
+        try:
+            visor.abrir(ruta)
+        except OSError:
+            return "Generé la pantalla pero no pude abrirla sola. Está en la carpeta de exportes del Vault (visor.html)."
+        return "Listo: se abrió la pantalla de pacientes en el navegador del usuario."
+    return _ok(_abrir)
+
+
 def main() -> None:
     app.run("stdio")
 

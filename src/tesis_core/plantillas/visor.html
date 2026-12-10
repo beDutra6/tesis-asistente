@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pacientes · Monografía TQT</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --hover: #f1f4f9;
+    --si: #b42318; --si-bg: #fdecea; --no: #067647; --no-bg: #e7f6ee; --nc: #98a2b3;
+    --warn: #b54708; --warn-bg: #fef3e2;
+    --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1a1e26; --text: #e6e8ec; --muted: #98a2b3; --line: #2b313c;
+      --accent: #6b9cf0; --accent-soft: #1f2b40; --hover: #222834;
+      --si: #f97066; --si-bg: #3a1d1b; --no: #47cd89; --no-bg: #173226; --nc: #6b7380;
+      --warn: #fdb022; --warn-bg: #3a2a12; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { padding: 18px 24px 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; padding: 0 24px 12px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px;
+          box-shadow: var(--shadow); min-width: 120px; }
+  .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 0 24px 12px; }
+  input[type=search], input[type=text] { font: inherit; color: inherit; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+  input[type=search]:focus, input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  #buscar { width: 280px; }
+  .chips { display: flex; gap: 6px; }
+  .chip { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+          border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  button.btn { font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+               border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button.btn:hover, .chip:hover { background: var(--hover); }
+  .cuenta { color: var(--muted); font-size: 13px; margin-left: auto; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 24px 24px; }
+  main.con-detalle { grid-template-columns: minmax(0, 1fr) minmax(380px, 44%); }
+  .tabla-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+                box-shadow: var(--shadow); overflow: auto; max-height: calc(100vh - 210px); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  th, td { padding: 8px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  thead th { position: sticky; z-index: 2; background: var(--panel); }
+  thead tr.titulos th { top: 0; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+                        letter-spacing: .03em; cursor: pointer; user-select: none; }
+  thead tr.titulos th:hover { color: var(--text); }
+  thead tr.filtros th { top: 35px; padding: 6px 8px; }
+  thead tr.filtros input { width: 100%; min-width: 70px; padding: 4px 8px; font-size: 12px; }
+  th .flecha { opacity: .35; margin-left: 4px; }
+  th[aria-sort] .flecha { opacity: 1; color: var(--accent); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: var(--hover); }
+  tbody tr.sel td { background: var(--accent-soft); }
+  tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .vacio { padding: 40px; text-align: center; color: var(--muted); }
+
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--hover);
+           color: var(--muted); }
+  .b-completo { background: var(--no-bg); color: var(--no); }
+  .b-en_proceso { background: var(--accent-soft); color: var(--accent); }
+  .b-revisar { background: var(--warn-bg); color: var(--warn); }
+  .si { color: var(--si); font-weight: 600; }
+  .no { color: var(--no); }
+  .nc { color: var(--nc); font-style: italic; }
+  .reg { font-size: 11px; color: var(--muted); margin-left: 3px; }
+  .compl { color: var(--si); }
+  .barra { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--line);
+           vertical-align: middle; margin-right: 6px; overflow: hidden; }
+  .barra i { display: block; height: 100%; background: var(--accent); }
+
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+          max-height: calc(100vh - 210px); overflow: auto; display: none; }
+  main.con-detalle aside { display: block; }
+  .det-head { position: sticky; top: 0; background: var(--panel); z-index: 2; padding: 14px 16px 10px;
+              border-bottom: 1px solid var(--line); }
+  .det-head h2 { margin: 0 0 4px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+  .det-head .cerrar { margin-left: auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .card > span:first-child { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .card b { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .det-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .det-tools input[type=search] { flex: 1; min-width: 160px; }
+  .card .reg { display: block; margin: 0; }
+  .det-tools label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .nota-paciente { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 6px 10px; margin-top: 8px;
+                   font-size: 13px; white-space: pre-wrap; }
+  details.bloque { border-bottom: 1px solid var(--line); }
+  details.bloque summary { padding: 10px 16px; cursor: pointer; font-weight: 600; list-style: none; display: flex; gap: 8px; }
+  details.bloque summary::-webkit-details-marker { display: none; }
+  details.bloque summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  details.bloque[open] summary::before { transform: rotate(90deg); }
+  details.bloque summary .cnt { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .vars td { white-space: normal; vertical-align: top; font-size: 13px; padding: 6px 16px; }
+  .vars td:first-child { color: var(--muted); width: 42%; }
+  .vars td.pag { color: var(--muted); font-size: 12px; white-space: nowrap; text-align: right; }
+  .vars .nota { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .vars tr:last-child td { border-bottom: 0; }
+
+  .pop { position: absolute; z-index: 10; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+         box-shadow: 0 8px 24px rgba(0,0,0,.18); width: 360px; max-height: 60vh; overflow: auto; padding: 10px 14px; display: none; }
+  .pop.abierto { display: block; }
+  .pop h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .pop label { display: flex; gap: 6px; align-items: center; padding: 2px 0; font-size: 13px; cursor: pointer; }
+  .pop .acciones { display: flex; gap: 8px; position: sticky; top: -10px; background: var(--panel); padding: 4px 0 6px; }
+  .ayuda { color: var(--muted); font-size: 12px; padding: 0 24px 10px; }
+  @media (max-width: 1000px) { main.con-detalle { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pacientes de la monografía</h1>
+  <span class="sub" id="generado"></span>
+</header>
+<div class="stats" id="stats"></div>
+<div class="toolbar">
+  <input type="search" id="buscar" placeholder="Buscar en todos los datos…" aria-label="Buscar">
+  <div class="chips" id="chips" role="group" aria-label="Estado"></div>
+  <div style="position:relative">
+    <button class="btn" id="btn-columnas" aria-haspopup="true">Columnas ▾</button>
+    <div class="pop" id="pop-columnas"></div>
+  </div>
+  <button class="btn" id="btn-limpiar">Limpiar filtros</button>
+  <span class="cuenta" id="cuenta"></span>
+</div>
+<div class="ayuda">Tocá un título para ordenar. En los filtros de números podés escribir &gt;10, &lt;5 o 10-20. Hacé clic en un paciente para ver su detalle (↑ ↓ para moverte).</div>
+<main id="main">
+  <div class="tabla-wrap"><table id="tabla"><thead></thead><tbody></tbody></table></div>
+  <aside id="detalle" aria-live="polite"></aside>
+</main>
+
+<script id="datos" type="application/json">/*__DATOS__*/null</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("datos").textContent);
+const SIGLAS = {apache: "APACHE", ii: "II", sofa: "SOFA", pam: "PAM", fc: "FC", fr: "FR", fio2: "FiO2", pao2: "PaO2",
+  paco2: "PaCO2", pafi: "PaFi", peep: "PEEP", inr: "INR", imc: "IMC", iot: "IOT", vm: "VM", tqt: "TQT", fbc: "FBC",
+  orl: "ORL", uci: "UCI", aa: "A-a", ph: "pH", "24h": "24 h", min: "min"};
+const ESTADOS = {pendiente: "Pendiente", en_proceso: "En proceso", completo: "Completo"};
+const NC = "no_consta";
+
+function etiqueta(nombre) {
+  const t = nombre.split("_").map(w => SIGLAS[w] || w).join(" ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function el(tag, attrs, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos.flat()) if (h != null && h !== false) e.append(h instanceof Node ? h : String(h));
+  return e;
+}
+function esNum(v) { return typeof v === "number" && isFinite(v); }
+function texto(v) {
+  if (v == null) return "";
+  if (Array.isArray(v)) return v.map(x => etiqueta(String(x))).join(", ");
+  if (v === NC) return "Sin dato";
+  if (v === "si") return "Sí";
+  if (v === "no") return "No";
+  if (typeof v === "number") return v.toLocaleString("es");
+  return /^[a-z0-9_]+$/.test(String(v)) ? etiqueta(String(v)) : String(v);  // categorías: "vm_prolongada" -> "VM prolongada"
+}
+function vista(v, extra) {
+  if (v == null) return el("span", {class: "nc"}, "—");
+  if (v === NC) return el("span", {class: "nc"}, "Sin dato");
+  if (v === "si") return el("span", {class: "si"}, "Sí");
+  if (v === "no") return el("span", {class: "no"}, "No");
+  if (v === "incompleto") return el("span", {class: "nc", title: extra && extra.length ? "Falta: " + extra.join(", ") : null},
+    "Incompleto");
+  return el("span", {}, texto(v));
+}
+
+// ---------- columnas ----------
+const BASE = [
+  {id: "id", titulo: "Paciente", get: p => "Paciente " + p.id, orden: p => p.id},
+  {id: "estado", titulo: "Estado", get: p => ESTADOS[p.estado] || p.estado,
+   html: p => el("span", {class: "badge b-" + p.estado}, ESTADOS[p.estado] || p.estado)},
+  {id: "edad", titulo: "Edad", num: true, get: p => p.resumen.edad},
+  {id: "sexo", titulo: "Sexo", get: p => p.resumen.sexo},
+  {id: "diagnostico", titulo: "Diagnóstico", get: p => p.resumen.diagnostico},
+  {id: "apache", titulo: "APACHE II", num: true, get: p => p.resumen.apache_ii,
+   html: p => el("span", {}, vista(p.resumen.apache_ii),
+     p.resumen.apache_origen === "registrado" ? el("span", {class: "reg", title: "Anotado por el equipo en la historia"}, "reg.") : null)},
+  {id: "sofa", titulo: "SOFA", num: true, get: p => p.resumen.sofa,
+   html: p => el("span", {}, vista(p.resumen.sofa),
+     p.resumen.sofa_origen === "registrado" ? el("span", {class: "reg", title: "Anotado por el equipo en la historia"}, "reg.") : null)},
+  {id: "iot", titulo: "Días IOT→TQT", num: true, get: p => p.resumen.dias_iot_tqt},
+  {id: "cproc", titulo: "Compl. procedimiento", get: p => p.resumen.compl_procedimiento.map(etiqueta).join(", ") || "Ninguna registrada",
+   html: p => compl(p.resumen.compl_procedimiento)},
+  {id: "cuci", titulo: "Compl. UCI", get: p => p.resumen.compl_uci.map(etiqueta).join(", ") || "Ninguna registrada",
+   html: p => compl(p.resumen.compl_uci)},
+  {id: "ctar", titulo: "Compl. tardía", get: p => p.resumen.compl_tardia.map(etiqueta).join(", ") || "Ninguna registrada",
+   html: p => compl(p.resumen.compl_tardia)},
+  {id: "egreso", titulo: "Egreso UCI", get: p => p.resumen.egreso},
+  {id: "cargadas", titulo: "Datos cargados", num: true, get: p => p.resumen.cargadas,
+   html: p => el("span", {title: p.resumen.sin_dato + " sin dato en la historia"},
+     el("span", {class: "barra"}, el("i", {style: "width:" + Math.round(100 * p.resumen.cargadas / D.total_variables) + "%"})),
+     p.resumen.cargadas + "/" + D.total_variables)},
+  {id: "anon", titulo: "Anonimización", get: p => p.anonimizacion === "ok" ? "OK" : "Revisar",
+   html: p => p.anonimizacion === "ok" ? el("span", {class: "no"}, "OK") : el("span", {class: "badge b-revisar"}, "Revisar")},
+];
+function compl(lista) {
+  return lista.length ? el("span", {class: "compl"}, lista.map(etiqueta).join(", ")) : el("span", {class: "nc"}, "Ninguna registrada");
+}
+const VARIABLES = {};
+D.bloques.forEach(b => b.variables.forEach(v => VARIABLES[v.clave] = {...v, bloque: b.titulo}));
+function columnaVariable(clave) {
+  const v = VARIABLES[clave];
+  return {id: "v:" + clave, titulo: etiqueta(v.nombre), num: ["entero", "decimal", "calculado"].includes(v.tipo),
+          get: p => (p.detalle[clave] || {}).valor, html: p => vista((p.detalle[clave] || {}).valor, (p.detalle[clave] || {}).faltan)};
+}
+
+const LS = "visor-tesis-columnas";
+let extras = [];
+try { extras = JSON.parse(localStorage.getItem(LS) || "[]").filter(c => VARIABLES[c]); } catch (e) { extras = []; }
+let columnas = [];
+const estado = {busca: "", estados: new Set(), filtros: {}, orden: {col: "id", dir: 1}, sel: null};
+
+function armarColumnas() { columnas = BASE.concat(extras.map(columnaVariable)); }
+
+// ---------- filtrar y ordenar ----------
+function valorOrden(c, p) { const v = c.orden ? c.orden(p) : c.get(p); return v == null || v === NC || v === "incompleto" ? null : v; }
+function cumpleFiltro(c, p, f) {
+  f = f.trim(); if (!f) return true;
+  const v = c.get(p);
+  if (c.num) {
+    let m;
+    if ((m = f.match(/^(-?[\d.,]+)\s*-\s*(-?[\d.,]+)$/))) return esNum(v) && v >= num(m[1]) && v <= num(m[2]);
+    if ((m = f.match(/^(>=|<=|>|<|=)\s*(-?[\d.,]+)$/))) {
+      if (!esNum(v)) return false; const n = num(m[2]);
+      return {">": v > n, "<": v < n, ">=": v >= n, "<=": v <= n, "=": v === n}[m[1]];
+    }
+  }
+  return norm(texto(v)).includes(norm(f));
+}
+function num(s) { return parseFloat(s.replace(",", ".")); }
+function norm(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+const BUSCABLE = new Map();
+function textoBuscable(p) {
+  if (!BUSCABLE.has(p.id)) {
+    const partes = ["paciente " + p.id, ESTADOS[p.estado], p.nota || ""];
+    for (const [k, x] of Object.entries(p.detalle)) if (x.valor != null) partes.push(texto(x.valor), x.nota || "");
+    BUSCABLE.set(p.id, norm(partes.join(" ")));
+  }
+  return BUSCABLE.get(p.id);
+}
+function filas() {
+  const q = norm(estado.busca.trim());
+  let r = D.pacientes.filter(p =>
+    (!estado.estados.size || estado.estados.has(p.estado)) &&
+    (!q || q.split(/\s+/).every(t => textoBuscable(p).includes(t))) &&
+    columnas.every(c => cumpleFiltro(c, p, estado.filtros[c.id] || "")));
+  const c = columnas.find(c => c.id === estado.orden.col) || columnas[0];
+  const dir = estado.orden.dir;
+  r.sort((a, b) => {
+    const x = valorOrden(c, a), y = valorOrden(c, b);
+    if (x == null && y == null) return a.id.localeCompare(b.id);
+    if (x == null) return 1; if (y == null) return -1;   // sin dato siempre al final
+    const cmp = typeof x === "number" && typeof y === "number" ? x - y : norm(texto(x)).localeCompare(norm(texto(y)), "es", {numeric: true});
+    return cmp * dir || a.id.localeCompare(b.id);
+  });
+  return r;
+}
+
+// ---------- tabla ----------
+const thead = document.querySelector("#tabla thead"), tbody = document.querySelector("#tabla tbody");
+function pintarEncabezado() {
+  const tr1 = el("tr", {class: "titulos"}), tr2 = el("tr", {class: "filtros"});
+  for (const c of columnas) {
+    const activo = estado.orden.col === c.id;
+    tr1.append(el("th", {class: c.num ? "num" : null, "aria-sort": activo ? (estado.orden.dir > 0 ? "ascending" : "descending") : null,
+      title: "Ordenar por " + c.titulo,
+      onclick: () => { estado.orden = {col: c.id, dir: activo ? -estado.orden.dir : 1}; pintarEncabezado(); pintarFilas(); }},
+      c.titulo, el("span", {class: "flecha"}, activo ? (estado.orden.dir > 0 ? "▲" : "▼") : "↕")));
+    const inp = el("input", {type: "text", value: estado.filtros[c.id] || "", placeholder: c.num ? ">10" : "Filtrar",
+      "aria-label": "Filtrar " + c.titulo});
+    inp.addEventListener("input", () => { estado.filtros[c.id] = inp.value; pintarFilas(); });
+    tr2.append(el("th", {}, inp));
+  }
+  thead.replaceChildren(tr1, tr2);
+}
+let visibles = [];
+function pintarFilas() {
+  visibles = filas();
+  tbody.replaceChildren(...visibles.map(p => el("tr", {"data-id": p.id, class: p.id === estado.sel ? "sel" : null,
+    onclick: () => seleccionar(p.id)},
+    columnas.map(c => el("td", {class: c.num ? "num" : null}, c.html ? c.html(p) : vista(c.get(p)))))));
+  if (!visibles.length) tbody.append(el("tr", {}, el("td", {colspan: columnas.length, class: "vacio"}, "Ningún paciente cumple con los filtros.")));
+  document.getElementById("cuenta").textContent = "Mostrando " + visibles.length + " de " + D.pacientes.length + " pacientes";
+}
+
+// ---------- detalle ----------
+const aside = document.getElementById("detalle");
+const det = {busca: "", soloConDato: false};
+function seleccionar(id) {
+  estado.sel = id;
+  document.getElementById("main").classList.toggle("con-detalle", !!id);
+  tbody.querySelectorAll("tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  if (id) { pintarDetalle(); const tr = tbody.querySelector(`tr[data-id="${id}"]`); if (tr) tr.scrollIntoView({block: "nearest"}); }
+  history.replaceState(null, "", id ? "#" + id : location.pathname);
+}
+function pintarDetalle() {
+  const p = D.pacientes.find(x => x.id === estado.sel); if (!p) return;
+  const r = p.resumen;
+  const card = (t, v, extra) => el("div", {class: "card"}, el("span", {}, t), el("b", {}, vista(v)), extra || null);
+  const buscar = el("input", {type: "search", placeholder: "Buscar en este paciente…", value: det.busca});
+  buscar.addEventListener("input", () => { det.busca = buscar.value; pintarBloques(); });
+  const chk = el("input", {type: "checkbox"}); chk.checked = det.soloConDato;
+  chk.addEventListener("change", () => { det.soloConDato = chk.checked; pintarBloques(); });
+  const head = el("div", {class: "det-head"},
+    el("h2", {}, "Paciente " + p.id, el("span", {class: "badge b-" + p.estado}, ESTADOS[p.estado] || p.estado),
+      p.anonimizacion !== "ok" ? el("span", {class: "badge b-revisar"}, "Anonimización a revisar") : null,
+      el("button", {class: "btn cerrar", onclick: () => seleccionar(null), title: "Cerrar (Esc)"}, "✕")),
+    el("div", {class: "sub", style: "color:var(--muted);font-size:13px"},
+      [r.edad != null && r.edad !== NC ? r.edad + " años" : null, r.sexo && r.sexo !== NC ? (r.sexo === "F" ? "Mujer" : "Hombre") : null,
+       r.diagnostico && r.diagnostico !== NC ? texto(r.diagnostico) : null, p.paginas + " páginas"].filter(Boolean).join(" · ")),
+    el("div", {class: "cards"},
+      card("APACHE II", r.apache_ii, r.apache_origen === "registrado" ? el("span", {class: "reg"}, "anotado por el equipo") : null),
+      card("SOFA", r.sofa, r.sofa_origen === "registrado" ? el("span", {class: "reg"}, "anotado por el equipo") : null),
+      card("Días IOT→TQT", r.dias_iot_tqt), card("Egreso UCI", r.egreso),
+      card("Datos cargados", r.cargadas + "/" + D.total_variables)),
+    p.nota ? el("div", {class: "nota-paciente"}, "Nota: " + p.nota) : null,
+    el("div", {class: "det-tools"}, buscar, el("label", {}, chk, "Ocultar los sin dato")));
+  aside.replaceChildren(head, el("div", {id: "bloques"}));
+  pintarBloques();
+}
+function pintarBloques() {
+  const p = D.pacientes.find(x => x.id === estado.sel); const cont = document.getElementById("bloques");
+  const q = norm(det.busca.trim());
+  cont.replaceChildren(...D.bloques.map(b => {
+    const vars = b.variables.filter(v => {
+      const x = p.detalle[v.clave] || {};
+      if (det.soloConDato && (x.valor == null || x.valor === NC)) return false;
+      return !q || norm(etiqueta(v.nombre) + " " + texto(x.valor) + " " + (x.nota || "")).includes(q);
+    });
+    if (!vars.length) return null;
+    const conDato = b.variables.filter(v => { const x = p.detalle[v.clave] || {}; return x.valor != null && x.valor !== NC; }).length;
+    return el("details", {class: "bloque", open: true},
+      el("summary", {}, b.titulo, el("span", {class: "cnt"}, conDato + "/" + b.variables.length + " con dato")),
+      el("table", {class: "vars"}, el("tbody", {}, vars.map(v => {
+        const x = p.detalle[v.clave] || {};
+        const unidad = v.unidad && esNum(x.valor) ? " " + v.unidad : "";
+        return el("tr", {},
+          el("td", {title: v.nota || null}, etiqueta(v.nombre)),
+          el("td", {}, vista(x.valor, x.faltan), unidad, x.nota ? el("span", {class: "nota"}, x.nota) : null),
+          el("td", {class: "pag"}, x.pagina === "calculado" ? "calculado" : x.pagina ? "pág. " + x.pagina : ""));
+      }))));
+  }).filter(Boolean));
+  if (!cont.children.length) cont.append(el("div", {class: "vacio"}, "Nada coincide con la búsqueda."));
+}
+
+// ---------- selector de columnas ----------
+const pop = document.getElementById("pop-columnas");
+function pintarPop() {
+  const guardar = () => { localStorage.setItem(LS, JSON.stringify(extras)); armarColumnas(); pintarEncabezado(); pintarFilas(); };
+  pop.replaceChildren(
+    el("div", {class: "acciones"}, el("button", {class: "btn", onclick: () => { extras = []; guardar(); pintarPop(); }}, "Quitar las agregadas"),
+      el("button", {class: "btn", onclick: () => pop.classList.remove("abierto")}, "Listo")),
+    el("div", {style: "color:var(--muted);font-size:12px"}, "Agregá a la tabla cualquier variable del diccionario."),
+    ...D.bloques.map(b => el("div", {}, el("h4", {}, b.titulo), b.variables.map(v => {
+      const c = el("input", {type: "checkbox"}); c.checked = extras.includes(v.clave);
+      c.addEventListener("change", () => { extras = c.checked ? extras.concat(v.clave) : extras.filter(x => x !== v.clave); guardar(); });
+      return el("label", {}, c, etiqueta(v.nombre));
+    }))));
+}
+document.getElementById("btn-columnas").addEventListener("click", e => { e.stopPropagation(); pintarPop(); pop.classList.toggle("abierto"); });
+document.addEventListener("click", e => { if (!pop.contains(e.target)) pop.classList.remove("abierto"); });
+
+// ---------- barra superior ----------
+function pintarStats() {
+  const n = D.pacientes.length, cuenta = s => D.pacientes.filter(p => p.estado === s).length;
+  const conCompl = D.pacientes.filter(p => p.resumen.compl_procedimiento.length || p.resumen.compl_uci.length || p.resumen.compl_tardia.length).length;
+  const st = (v, t) => el("div", {class: "stat"}, el("b", {}, v), el("span", {}, t));
+  document.getElementById("stats").replaceChildren(st(n, "pacientes"), st(cuenta("completo"), "completos"),
+    st(cuenta("en_proceso"), "en proceso"), st(cuenta("pendiente"), "pendientes"), st(conCompl, "con alguna complicación"));
+  const chips = document.getElementById("chips");
+  chips.replaceChildren(...Object.entries(ESTADOS).map(([k, t]) => {
+    const b = el("button", {class: "chip", "aria-pressed": "false"}, t);
+    b.addEventListener("click", () => { estado.estados.has(k) ? estado.estados.delete(k) : estado.estados.add(k);
+      b.setAttribute("aria-pressed", estado.estados.has(k)); pintarFilas(); });
+    return b;
+  }));
+  document.getElementById("generado").textContent = "Datos al " + D.generado + " · para ver lo último, pedile a Claude que abra el visor de nuevo";
+}
+document.getElementById("buscar").addEventListener("input", e => { estado.busca = e.target.value; pintarFilas(); });
+document.getElementById("btn-limpiar").addEventListener("click", () => {
+  estado.busca = ""; estado.filtros = {}; estado.estados.clear(); document.getElementById("buscar").value = "";
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false")); pintarEncabezado(); pintarFilas();
+});
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input")) return;
+  if (e.key === "Escape") { seleccionar(null); pop.classList.remove("abierto"); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const i = visibles.findIndex(p => p.id === estado.sel);
+  const j = Math.max(0, Math.min(visibles.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+  if (visibles[j]) seleccionar(visibles[j].id);
+});
+
+armarColumnas(); pintarStats(); pintarEncabezado(); pintarFilas();
+const inicial = location.hash.slice(1);
+if (inicial && D.pacientes.some(p => p.id === inicial)) seleccionar(inicial);
+</script>
+</body>
+</html>

@@ -63,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("consultar", help="Consulta SQL de solo lectura (vista 'datos')")
     p.add_argument("sql")
     sub.add_parser("exportar", help="Genera dataset.xlsx, dataset.json y resúmenes por paciente")
+    p = sub.add_parser("visor", help="Genera y abre la pantalla de pacientes (HTML local)")
+    p.add_argument("--no-abrir", action="store_true", help="Solo generar el archivo")
 
     a = ap.parse_args(argv)
     r = rutas(a.vault, a.privado)
@@ -116,6 +118,12 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "exportar":
             arch = s.exportar(r)
             print(f"Generados {len(arch)} archivos en {r.exportes}")
+        elif a.cmd == "visor":
+            from . import visor
+            ruta = visor.generar(r)
+            print(f"Pantalla generada: {ruta}")
+            if not a.no_abrir:
+                visor.abrir(ruta)
     except (s.ErrorTesis, FileNotFoundError, ValueError, json.JSONDecodeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
