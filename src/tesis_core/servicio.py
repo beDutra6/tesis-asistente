@@ -310,6 +310,8 @@ def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
         con.close()
     if estado == "completo":
         calcular(r, pid)
+        from .bitacora import auto
+        auto(r, f"Paciente {pid} extraído completo" + (f" (nota: {nota})" if nota else ""), "extraccion", "avance")
     return f"Paciente {pid}: {estado}"
 
 

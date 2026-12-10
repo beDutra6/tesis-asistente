@@ -54,6 +54,8 @@ def estado_inicial() -> str:
             e["monografia_guia_lista"] = m.estado(r)["lista"]
             from . import variables as v
             e["variables_revisadas_por_el_medico"] = v.revisadas(r)
+            from . import bitacora as b
+            e["pendientes_en_bitacora"] = b.ver(r, tipo="pendiente", ultimas=10)
         return e
     return _ok(_estado)
 
@@ -241,6 +243,55 @@ def ver_guia(seccion: str | None = None) -> str:
     escribir cualquier parte."""
     from . import monografia as m
     return _ok(m.ver_guia, _r(), seccion)
+
+
+@app.tool()
+def anotar_bitacora(tipo: str, texto: str, motivo: str | None = None, ambito: str = "general") -> str:
+    """Anota en la bitácora del trabajo. tipo: decision (algo que el médico definió) | consulta (duda
+    discutida y conclusión) | pendiente (quedó por decidir o hacer) | avance | cambio.
+    ambito: general | extraccion | datos | monografia. texto: qué, en una o dos frases; motivo: por qué.
+    Las decisiones se anotan después de que el médico las confirma. Cambios en variables, reglas, guía,
+    secciones y correcciones de datos se anotan solos."""
+    from . import bitacora as b
+    return _ok(b.anotar, _r(), tipo, texto, motivo, ambito)
+
+
+@app.tool()
+def ver_bitacora(tipo: str | None = None, ambito: str | None = None, buscar: str | None = None,
+                 ultimas: int = 30, incluir_automaticas: bool = True) -> str:
+    """Bitácora (lo más nuevo primero): qué se decidió, cambió o avanzó y por qué. Leerla antes de decidir o
+    escribir algo, para ser coherente con lo ya hecho. tipo='pendiente' da solo los abiertos."""
+    from . import bitacora as b
+    return _ok(b.ver, _r(), tipo, ambito, buscar, ultimas, incluir_automaticas)
+
+
+@app.tool()
+def resolver_pendiente(id: int, como: str) -> str:
+    """Marca como resuelto un pendiente de la bitácora y anota cómo se resolvió."""
+    from . import bitacora as b
+    return _ok(b.resolver, _r(), id, como)
+
+
+@app.tool()
+def guardar_seccion(seccion: str, texto: str, cambios: str) -> str:
+    """Guarda una sección de la monografía (markdown) como nueva versión, sin pisar las anteriores, y lo anota
+    en la bitácora. seccion: ej. 'introduccion', 'metodos', 'resultados'. cambios: qué cambió y por qué."""
+    from . import bitacora as b
+    return _ok(b.guardar_seccion, _r(), seccion, texto, cambios)
+
+
+@app.tool()
+def versiones_seccion(seccion: str | None = None) -> str:
+    """Versiones guardadas de las secciones de la monografía, con fecha, palabras y qué cambió."""
+    from . import bitacora as b
+    return _ok(b.versiones, _r(), seccion)
+
+
+@app.tool()
+def ver_seccion(seccion: str, version: int | None = None) -> str:
+    """Texto de una sección de la monografía (la última versión, o una anterior)."""
+    from . import bitacora as b
+    return _ok(b.ver_seccion, _r(), seccion, version)
 
 
 @app.tool()

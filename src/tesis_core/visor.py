@@ -161,6 +161,9 @@ def editar(r: Rutas, pid: str, clave: str, valor, pagina=None, nota=None) -> dic
         con.commit()
     finally:
         con.close()
+    from .bitacora import auto
+    auto(r, f"Paciente {pid}: {clave} corregido a mano en la pantalla "
+            f"({_plano(antes) if antes else 'vacío'} -> {_plano(despues)})", ambito="datos")
     try:  # si cambió un componente, recalcula APACHE II / SOFA
         s.calcular(r, pid)
     except Exception:  # noqa: BLE001 - el valor ya quedó guardado; el cálculo se puede rehacer después

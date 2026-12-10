@@ -12,6 +12,8 @@ description: Analizar los datos y redactar la monografía siguiendo la guía y l
 3. `ver_guia`: perfil, estructura, estilo, conocimiento, lista de control y reglas. Es la fuente de verdad:
    objetivos, diseño, período, desenlaces, análisis, citas, idioma y formato salen de ahí, no de suposiciones.
    Si algo que necesitás no está, preguntá en una línea (y ofrecé sumarlo a la guía).
+4. `ver_bitacora` (ámbito `monografia`, sin las automáticas si son muchas) y `versiones_seccion`: qué se
+   decidió y qué secciones ya existen. Si vas a cambiar una sección, partí de `ver_seccion`, no de cero.
 
 ## Datos
 - `consultar_sql` sobre la vista `datos(paciente, bloque, variable, clave, valor, pagina, nota)`; para tablas
@@ -36,7 +38,11 @@ multivariados con muestras chicas o pocos eventos, salvo que lo pida.
 3. Siglas: solo las médicas establecidas, definidas la primera vez. Pacientes como "Paciente 001".
 4. Antes de entregar, pasá la sección por la `lista_control`. Entregá la sección y, debajo, solo lo que no
    se pudo cumplir o lo que requiere decisión del médico (en una o dos líneas, con una pregunta directa).
-5. Si el médico corrige algo que parece general ("en la discusión siempre…"), preguntá "¿Querés que aplique
+5. Cuando el médico da la sección por buena (o pide guardarla): `guardar_seccion` con un resumen de qué
+   cambió y por qué. Cada guardado es una versión nueva; las anteriores no se pierden.
+6. Decisiones tomadas al escribir (un enfoque, un criterio, algo que se dejó afuera): con su OK,
+   `anotar_bitacora` tipo `decision`. Lo que quede por resolver: tipo `pendiente`.
+7. Si el médico corrige algo que parece general ("en la discusión siempre…"), preguntá "¿Querés que aplique
    siempre?" y, si dice que sí, `agregar_regla` con ámbito `monografia`.
 
 ## Respuestas sobre resultados

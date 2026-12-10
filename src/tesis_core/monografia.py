@@ -52,6 +52,11 @@ def preparar(r: Rutas) -> Path:
 
 # ---------- reglas ----------
 
+def _auto(r: Rutas, texto: str, ambito: str = "general") -> None:
+    from .bitacora import auto
+    auto(r, texto, ambito=ambito)
+
+
 def _ruta_reglas(r: Rutas) -> Path:
     return r.vault / "reglas.yaml"
 
@@ -85,6 +90,7 @@ def agregar_regla(r: Rutas, texto: str, ambito: str = "general", obligatoria: bo
     reglas.append({"id": n, "texto": texto, "ambito": ambito, "obligatoria": bool(obligatoria),
                    "origen": origen, "fecha": datetime.now().strftime("%Y-%m-%d")})
     _escribir_reglas(r, reglas)
+    _auto(r, f"Regla {n} agregada ({ambito}): {texto}", ambito)
     return f"Regla {n} guardada."
 
 
@@ -104,6 +110,7 @@ def cambiar_regla(r: Rutas, id: int, texto: str | None = None, ambito: str | Non
         x["obligatoria"] = bool(obligatoria)
     x["fecha"] = datetime.now().strftime("%Y-%m-%d")
     _escribir_reglas(r, reglas)
+    _auto(r, f"Regla {id} modificada: {x['texto']}", x["ambito"])
     return f"Regla {id} actualizada."
 
 
@@ -113,6 +120,7 @@ def quitar_regla(r: Rutas, id: int) -> str:
     if len(resto) == len(reglas):
         raise ErrorMonografia(f"No existe la regla {id}.")
     _escribir_reglas(r, resto)
+    _auto(r, f"Regla {id} quitada")
     return f"Regla {id} quitada."
 
 
@@ -151,6 +159,7 @@ def guardar_guia(r: Rutas, seccion: str, contenido: str) -> str:
         (hist / f"{seccion}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.md").write_text(
             destino.read_text(encoding="utf-8"), encoding="utf-8")
     destino.write_text(contenido.strip() + "\n", encoding="utf-8")
+    _auto(r, f"Guía de la monografía: sección '{seccion}' guardada", "monografia")
     return f"Guardada la sección '{seccion}' de la guía."
 
 

@@ -104,6 +104,7 @@ def agregar(r: Rutas, bloque: str, nombre: str, tipo: str, opciones=None, unidad
     b["variables"][nombre] = _spec(tipo, opciones, unidad, rango, nota)
     clave = f"{b['id']}.{nombre}"
     _escribir(r, datos, f"agregada {clave}")
+    _auto(r, f"Variable agregada: {clave} ({b['variables'][nombre].get('tipo')})")
     return f"Agregada {clave}. Falta cargarla en {len(pacientes_sin(r, clave))} pacientes."
 
 
@@ -118,6 +119,7 @@ def cambiar(r: Rutas, clave: str, tipo=None, opciones=None, unidad=None, rango=N
         raise ErrorVariable(f"{clave} se calcula sola; no se puede cambiar desde acá.")
     b["variables"][nombre] = _spec(tipo or "", opciones, unidad, rango, nota, previa)
     _escribir(r, datos, f"cambiada {clave}")
+    _auto(r, f"Variable cambiada: {clave} -> {b['variables'][nombre]}")
     # valores ya cargados que dejan de ser válidos con la nueva definición
     from .diccionario import validar
     v = cargar(r.diccionario).por_clave[clave]
@@ -149,8 +151,14 @@ def quitar(r: Rutas, clave: str) -> str:
         raise ErrorVariable(f"{clave} es un puntaje calculado; no se puede quitar.")
     del b["variables"][nombre]
     _escribir(r, datos, f"quitada {clave}")
+    _auto(r, f"Variable quitada: {clave}")
     return (f"Quitada {clave}. Los valores que ya estaban cargados siguen guardados en la base y se pueden "
             "recuperar volviendo a agregarla con el mismo nombre.")
+
+
+def _auto(r: Rutas, texto: str) -> None:
+    from .bitacora import auto
+    auto(r, texto, ambito="extraccion")
 
 
 def pacientes_sin(r: Rutas, clave: str) -> list[str]:

@@ -110,3 +110,39 @@ def test_herramientas_registradas():
     assert {"tabla_variables", "agregar_variable", "cambiar_variable", "quitar_variable", "confirmar_variables",
             "agregar_regla", "ver_reglas", "guardar_guia", "ver_guia", "leer_documento",
             "abrir_carpeta_monografia", "estado_monografia"} <= nombres
+
+
+def test_bitacora_y_versiones(r):
+    from tesis_core import bitacora as b
+    from tesis_core import visor
+    assert "no tiene entradas" in b.ver(r)
+    b.anotar(r, "decision", "Las complicaciones tardías se cuentan solo con seguimiento ORL", "Evita subestimar",
+             "monografia")
+    b.anotar(r, "pendiente", "Confirmar con el tutor si se usa STROBE", ambito="monografia")
+    with pytest.raises(b.ErrorBitacora):
+        b.anotar(r, "otro", "x")
+    # automáticas: variables, reglas, guía, correcciones en pantalla, paciente completo
+    v.agregar(r, "generales", "tabaquismo", "estado")
+    m.agregar_regla(r, "Edad sin decimales", "datos")
+    m.guardar_guia(r, "estilo", "impersonal")
+    visor.editar(r, "1", "generales.edad", "51")
+    s.marcar(r, "002", "completo")
+    todo = b.ver(r, ultimas=50)
+    for t in ("Variable agregada: generales.tabaquismo", "Regla 1 agregada", "sección 'estilo'",
+              "Paciente 001: generales.edad corregido a mano en la pantalla (50 -> 51)", "Paciente 002 extraído completo"):
+        assert t in todo, t
+    assert "(auto)" not in b.ver(r, incluir_automaticas=False)
+    assert "STROBE" in b.ver(r, tipo="pendiente")
+    b.resolver(r, 2, "El tutor pide STROBE")
+    assert "no tiene entradas" in b.ver(r, tipo="pendiente")
+    assert "STROBE" in b.ver(r, buscar="strobe")
+    assert (r.vault / "bitacora.md").read_text(encoding="utf-8").startswith("# Bitácora")
+    # versiones de secciones
+    assert "versión 1" in b.guardar_seccion(r, "Métodos", "Diseño observacional.", "primer borrador")
+    assert "no cambió" in b.guardar_seccion(r, "metodos", "Diseño observacional.", "igual")
+    b.guardar_seccion(r, "metodos", "Diseño observacional retrospectivo.", "agrega retrospectivo")
+    assert b.ver_seccion(r, "metodos").startswith("Diseño observacional retrospectivo")
+    assert b.ver_seccion(r, "metodos", 1).strip() == "Diseño observacional."
+    tabla = b.versiones(r)
+    assert "| metodos | 2 |" in tabla and "agrega retrospectivo" in tabla
+    assert "Sección 'metodos' versión 2" in b.ver(r)
