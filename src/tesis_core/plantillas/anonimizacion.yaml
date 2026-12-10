@@ -1,0 +1,32 @@
+# Configuración de la anonimización. Este archivo vive en la carpeta PRIVADA.
+# Ajustarlo después de ver cómo vienen las historias de Geo Salud.
+# Las etiquetas se buscan al inicio de un campo, seguidas de ":" (o espacios), sin importar mayúsculas ni tildes.
+
+# Campos cuyo valor es el nombre del paciente. Sus palabras se borran en TODO el documento.
+etiquetas_nombre: [Nombre, Nombres, Apellido, Apellidos, Paciente, Usuario, Nombre del paciente]
+
+# Campos con documento de identidad.
+etiquetas_documento: [C.I., CI, Cédula, Cédula de identidad, Documento, Doc., Nro. documento]
+
+# Campos con número de historia / registro.
+etiquetas_historia: [Historia, Historia clínica, H.C., HC, N° historia, Nro. historia, Registro, ID paciente]
+
+# Campos con fecha de nacimiento: se reemplaza por la edad a la fecha de referencia.
+etiquetas_nacimiento: [Fecha de nacimiento, F. nacimiento, F. Nac., Nacimiento]
+
+# Campo con la fecha de ingreso (día 0). Si no aparece, se usa la fecha más antigua del documento.
+etiquetas_ingreso: [Fecha de ingreso, Ingreso a UCI, Fecha ingreso]
+
+# Campos cuyo valor se borra entero (queda la etiqueta y "[DATO PERSONAL]").
+etiquetas_borrar_valor: [Domicilio, Dirección, Direccion, Teléfono, Telefono, Celular, Tel., Email, Correo,
+  Localidad, Barrio]
+
+# Campos con familiares o contactos: se borra el valor y además sus nombres en TODO el documento.
+etiquetas_familiares: [Contacto, Familiar, Acompañante, Responsable, Madre, Padre, Esposa, Esposo, Pareja,
+  Hijo, Hija, Hermano, Hermana]
+
+# Palabras que nunca se tratan como nombre aunque aparezcan en el campo de nombre.
+palabras_comunes: [de, del, la, las, los, y, el, da, do, dos, das, van, von, sr, sra]
+
+# Nombres adicionales a borrar en todas las historias (familiares, etc.), uno por línea.
+nombres_extra: []

@@ -1,0 +1,11 @@
+{
+  "name": "tesis-asistente",
+  "owner": { "name": "Bruno / DUTSOFT" },
+  "plugins": [
+    {
+      "name": "tesis-asistente",
+      "source": "./",
+      "description": "Vault local de historias clínicas anonimizadas + skills de extracción y redacción de la monografía."
+    }
+  ]
+}

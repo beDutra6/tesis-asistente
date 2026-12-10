@@ -1,0 +1,100 @@
+"""Carga del diccionario de variables y validación de los valores que guarda la IA."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+NO_CONSTA = "no_consta"
+ESTADOS = ("si", "no", NO_CONSTA)
+TIPOS = {"entero", "decimal", "texto", "categoria", "lista", "estado", "calculado"}
+
+
+@dataclass
+class Variable:
+    bloque: str
+    nombre: str
+    tipo: str
+    unidad: str | None = None
+    rango: list[float] | None = None
+    valores: list[str] = field(default_factory=list)
+    nota: str | None = None
+
+    @property
+    def clave(self) -> str:
+        return f"{self.bloque}.{self.nombre}"
+
+
+@dataclass
+class Diccionario:
+    reglas: list[str]
+    bloques: list[dict]          # [{id, titulo, variables: [Variable]}]
+    por_clave: dict[str, Variable]
+
+    def variables(self) -> list[Variable]:
+        return [v for b in self.bloques for v in b["variables"]]
+
+
+def cargar(ruta: Path) -> Diccionario:
+    datos = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    bloques, por_clave = [], {}
+    for b in datos["bloques"]:
+        vs = []
+        for nombre, spec in b["variables"].items():
+            spec = spec or {}
+            tipo = spec.get("tipo", "texto")
+            if tipo not in TIPOS:
+                raise ValueError(f"Tipo desconocido '{tipo}' en {b['id']}.{nombre}")
+            v = Variable(b["id"], nombre, tipo, spec.get("unidad"), spec.get("rango"),
+                         list(spec.get("valores", [])), spec.get("nota"))
+            vs.append(v)
+            por_clave[v.clave] = v
+        bloques.append({"id": b["id"], "titulo": b.get("titulo", b["id"]), "variables": vs})
+    return Diccionario(datos.get("reglas", []), bloques, por_clave)
+
+
+def validar(v: Variable, valor):
+    """Devuelve el valor normalizado o lanza ValueError con un mensaje claro."""
+    if v.tipo == "calculado":
+        raise ValueError(f"{v.clave} se calcula automáticamente; no se carga.")
+    if isinstance(valor, str) and valor.strip().lower() in (NO_CONSTA, "no consta"):
+        return NO_CONSTA
+    if valor is None:
+        raise ValueError(f"{v.clave}: valor vacío. Si no figura en la historia usá 'no_consta'.")
+
+    if v.tipo in ("entero", "decimal"):
+        try:
+            num = float(str(valor).replace(",", "."))
+        except ValueError:
+            raise ValueError(f"{v.clave}: '{valor}' no es un número.") from None
+        if v.tipo == "entero":
+            if num != int(num):
+                raise ValueError(f"{v.clave}: debe ser entero (recibido {valor}).")
+            num = int(num)
+        if v.rango and not (v.rango[0] <= num <= v.rango[1]):
+            raise ValueError(f"{v.clave}: {num} fuera de rango {v.rango} {v.unidad or ''}. "
+                             "Revisá la unidad o anotá la duda en 'nota'.")
+        return num
+
+    if v.tipo == "estado":
+        s = str(valor).strip().lower()
+        s = {"sí": "si", "yes": "si", "true": "si", "false": "no"}.get(s, s)
+        if s not in ESTADOS:
+            raise ValueError(f"{v.clave}: debe ser si / no / no_consta (recibido '{valor}').")
+        return s
+
+    if v.tipo == "categoria":
+        s = str(valor).strip()
+        if s not in v.valores:
+            raise ValueError(f"{v.clave}: '{s}' no es válido. Opciones: {', '.join(v.valores)}.")
+        return s
+
+    if v.tipo == "lista":
+        items = valor if isinstance(valor, list) else [x.strip() for x in str(valor).split(",")]
+        malos = [x for x in items if x not in v.valores]
+        if malos:
+            raise ValueError(f"{v.clave}: {malos} no válidos. Opciones: {', '.join(v.valores)}.")
+        return items
+
+    return str(valor).strip()  # texto

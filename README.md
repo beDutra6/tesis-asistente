@@ -1,0 +1,57 @@
+# tesis-asistente
+
+Vault local para una monografía de Medicina Intensiva (traqueostomía percutánea guiada por FBC, 63 casos).
+Convierte historias clínicas en PDF a texto **anonimizado**, permite que una IA extraiga variables con página de
+origen, calcula APACHE II / SOFA / PaFi / IMC y exporta un dataset. Funciona con cualquier IA: CLI + archivos,
+y un plugin de Claude (MCP + skills) arriba.
+
+## Carpetas
+
+| Carpeta | Contenido | ¿La ve la IA? |
+|---|---|---|
+| `~/TesisPrivado` | `originales/` (PDF), `claves.csv` (001 ↔ paciente), `anonimizacion.yaml` | **Nunca** |
+| `~/TesisVault` | `tesis.sqlite` (texto anonimizado + variables), `diccionario.yaml`, `INSTRUCCIONES.md`, `exportes/` | Sí |
+
+Se cambian con `TESIS_VAULT` / `TESIS_PRIVADO` o `--vault` / `--privado`.
+
+## Instalación
+
+Requiere [uv](https://docs.astral.sh/uv/) (instala Python y dependencias solo):
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**Plugin de Claude:** en Claude Desktop → Customize → Browse plugins → Personal → **+** → Add marketplace from
+GitHub → URL de este repo → instalar `tesis-asistente`.
+
+**Solo CLI:** `uv tool install git+https://github.com/beDutra6/tesis-asistente` → comando `tesis`.
+
+## Uso
+
+```bash
+tesis init                      # crea las dos carpetas
+# copiar los PDF a ~/TesisPrivado/originales
+tesis ingestar                  # extrae, anonimiza, guarda (motor rápido; --motor docling para tablas/escaneados)
+tesis pacientes                 # estado de cada paciente
+tesis mapa 1                    # índice de páginas del Paciente 001
+tesis buscar "traqueostomía" --paciente 1
+tesis leer 1 30 40              # páginas 30 a 40
+tesis diccionario               # variables y reglas
+tesis guardar 1 datos.json      # {"bloque.variable": {"valor": ..., "pagina": "34", "nota": "..."}}
+tesis marcar 1 completo         # calcula puntajes
+tesis reporte                   # calidad de todos
+tesis consultar "SELECT clave, valor, count(*) FROM datos GROUP BY 1,2"
+tesis exportar                  # exportes/dataset.xlsx, dataset.json, resumenes/
+```
+
+El MCP (`tesis-mcp`) expone las mismas operaciones como herramientas.
+
+## Desarrollo
+
+```bash
+uv venv && uv pip install -e '.[dev]'
+.venv/bin/pytest            # prueba completa con historias ficticias (tests/ficticias.py)
+```
+
+**Nunca** commitear PDFs, `.sqlite` ni las carpetas del Vault (ver `.gitignore`).

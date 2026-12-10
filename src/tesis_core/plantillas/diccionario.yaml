@@ -1,0 +1,155 @@
+# Diccionario de variables — Monografía: traqueostomía percutánea guiada por FBC
+# Estudio observacional, descriptivo, retrospectivo. Serie de 63 casos. UCI, agosto 2021 – mayo 2026.
+#
+# Tipos: entero, decimal, texto, categoria (un valor de "valores"), lista (varios de "valores"),
+#        estado (si / no / no_consta), calculado (lo calcula el programa, no se carga a mano).
+# Cualquier variable acepta el valor "no_consta".
+
+version: 1
+
+reglas:
+  - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
+  - En complicaciones, "no" solo si la historia dice explícitamente que no ocurrió. La ausencia de registro es "no_consta".
+  - Cada valor se guarda con la página de origen.
+  - Fechas como días relativos (día 0 = ingreso a UCI).
+  - APACHE II, SOFA, PaFi e IMC los calcula el programa a partir de sus componentes.
+  - Identificador de paciente de 3 dígitos (001–063); en texto se escribe "Paciente 001".
+  - No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, APACHE II, PaFi, PEEP, FiO2, INR, IMC, HTA, EPOC, PAM, FC, FR).
+
+bloques:
+
+  - id: generales
+    titulo: Datos demográficos y clínicos
+    variables:
+      edad: {tipo: entero, unidad: años, rango: [14, 110]}
+      sexo: {tipo: categoria, valores: [M, F]}
+      peso: {tipo: decimal, unidad: kg, rango: [25, 300]}
+      talla: {tipo: decimal, unidad: cm, rango: [100, 230]}
+      imc: {tipo: calculado, unidad: kg/m2}
+      diagnostico_ingreso: {tipo: texto}
+      categoria_diagnostico: {tipo: categoria, valores: [neurocritico, respiratorio, trauma, sepsis, cardiovascular, postoperatorio, otro]}
+      comorbilidades: {tipo: lista, valores: [hta, diabetes, epoc, cardiopatia, insuficiencia_renal_cronica, hepatopatia, inmunosupresion, obesidad, ninguna, otra]}
+      comorbilidades_detalle: {tipo: texto}
+
+  - id: apache_ii
+    titulo: Componentes de APACHE II (peores valores de las primeras 24 h en UCI)
+    variables:
+      temperatura: {tipo: decimal, unidad: "°C", rango: [25, 45]}
+      pam: {tipo: decimal, unidad: mmHg, rango: [20, 250]}
+      fc: {tipo: entero, unidad: lpm, rango: [0, 300]}
+      fr: {tipo: entero, unidad: rpm, rango: [0, 80]}
+      fio2: {tipo: decimal, unidad: fraccion, rango: [0.21, 1.0]}
+      pao2: {tipo: decimal, unidad: mmHg, rango: [20, 700]}
+      paco2: {tipo: decimal, unidad: mmHg, rango: [10, 150]}
+      gradiente_aa: {tipo: decimal, unidad: mmHg, nota: "solo si figura; si no, se calcula con FiO2, PaO2 y PaCO2"}
+      ph_arterial: {tipo: decimal, rango: [6.5, 8.0]}
+      sodio: {tipo: decimal, unidad: mEq/L, rango: [90, 200]}
+      potasio: {tipo: decimal, unidad: mEq/L, rango: [1, 10]}
+      creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20]}
+      insuficiencia_renal_aguda: {tipo: estado}
+      hematocrito: {tipo: decimal, unidad: "%", rango: [5, 75]}
+      leucocitos: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 200]}
+      glasgow: {tipo: entero, rango: [3, 15], nota: "si estaba sedado, el previo a la sedación y anotarlo"}
+      enfermedad_cronica_grave: {tipo: estado, nota: "insuficiencia orgánica grave o inmunosupresión según definición APACHE II"}
+      tipo_ingreso: {tipo: categoria, valores: [medico, quirurgico_urgencia, quirurgico_programado]}
+      apache_ii: {tipo: calculado}
+
+  - id: sofa
+    titulo: Componentes de SOFA (peores valores de las 24 h previas a la TQT)
+    variables:
+      pao2_fio2: {tipo: decimal, unidad: mmHg, rango: [20, 700]}
+      soporte_ventilatorio: {tipo: estado}
+      plaquetas: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 2000]}
+      bilirrubina: {tipo: decimal, unidad: mg/dL, rango: [0, 50]}
+      pam: {tipo: decimal, unidad: mmHg, rango: [20, 250]}
+      noradrenalina: {tipo: decimal, unidad: "µg/kg/min", rango: [0, 5], nota: "0 si no recibía"}
+      adrenalina: {tipo: decimal, unidad: "µg/kg/min", rango: [0, 5], nota: "0 si no recibía"}
+      dopamina: {tipo: decimal, unidad: "µg/kg/min", rango: [0, 50], nota: "0 si no recibía"}
+      dobutamina: {tipo: estado}
+      glasgow: {tipo: entero, rango: [3, 15], nota: "anotar si estaba sedado"}
+      creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20]}
+      diuresis_24h: {tipo: decimal, unidad: mL, rango: [0, 15000]}
+      sofa: {tipo: calculado}
+
+  - id: pre_tqt
+    titulo: Situación previa a la traqueostomía
+    variables:
+      dias_iot_hasta_tqt: {tipo: entero, unidad: días, rango: [0, 120]}
+      dias_vm_hasta_tqt: {tipo: entero, unidad: días, rango: [0, 120]}
+      dia_tqt: {tipo: entero, unidad: "días desde ingreso a UCI", rango: [0, 200]}
+      anio_tqt: {tipo: entero, rango: [2021, 2026]}
+      indicacion_tqt: {tipo: categoria, valores: [vm_prolongada, deficit_neurologico, proteccion_via_aerea, manejo_secreciones, destete_dificil, otra]}
+      indicacion_detalle: {tipo: texto}
+      peep: {tipo: decimal, unidad: cmH2O, rango: [0, 30]}
+      fio2: {tipo: decimal, unidad: fraccion, rango: [0.21, 1.0]}
+      pao2: {tipo: decimal, unidad: mmHg, rango: [20, 700]}
+      pafi: {tipo: calculado, unidad: mmHg}
+      hemoglobina: {tipo: decimal, unidad: g/dL, rango: [2, 25]}
+      plaquetas: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 2000]}
+      inr: {tipo: decimal, rango: [0.5, 15]}
+      anticoagulacion: {tipo: estado}
+      anticoagulacion_detalle: {tipo: texto}
+      antiagregacion: {tipo: estado}
+      antiagregacion_detalle: {tipo: texto}
+
+  - id: procedimiento
+    titulo: Procedimiento
+    variables:
+      descripcion_operatoria_disponible: {tipo: estado}
+      tecnica: {tipo: texto, nota: "ej. dilatación única, Ciaglia Blue Rhino, Griggs"}
+      guia_fbc: {tipo: estado, nota: "esperado: si en todos"}
+      numero_intentos: {tipo: entero, rango: [1, 10]}
+      exito_primer_intento: {tipo: estado}
+      dificultad_reportada: {tipo: estado}
+      dificultad_detalle: {tipo: texto}
+      hallazgos_endoscopicos: {tipo: texto}
+      conversion_quirurgica: {tipo: estado}
+      duracion_min: {tipo: entero, unidad: minutos, rango: [1, 240], nota: "habitualmente no consta"}
+
+  - id: complicaciones_procedimiento
+    titulo: Complicaciones durante el procedimiento
+    variables:
+      hemorragia: {tipo: estado}
+      desaturacion: {tipo: estado}
+      perdida_via_aerea: {tipo: estado}
+      falsa_via: {tipo: estado}
+      lesion_pared_posterior: {tipo: estado}
+      neumotorax: {tipo: estado}
+      enfisema_subcutaneo: {tipo: estado}
+      paro_cardiorrespiratorio: {tipo: estado}
+      otra: {tipo: texto}
+
+  - id: complicaciones_uci
+    titulo: Complicaciones en UCI posteriores a la TQT (hasta el egreso de UCI)
+    variables:
+      hemorragia_estoma: {tipo: estado}
+      infeccion_estoma: {tipo: estado}
+      obstruccion_canula: {tipo: estado}
+      decanulacion_accidental: {tipo: estado}
+      enfisema_subcutaneo: {tipo: estado}
+      neumotorax: {tipo: estado}
+      otra: {tipo: texto}
+      dias_tqt_a_complicacion: {tipo: texto, nota: "por evento, ej. 'infeccion_estoma: 4'"}
+
+  - id: seguimiento_orl
+    titulo: Seguimiento ORL posterior (búsqueda en Geo Salud)
+    variables:
+      consulta_orl_posterior: {tipo: estado}
+      dias_tqt_a_consulta: {tipo: entero, rango: [0, 2000]}
+      motivo_consulta: {tipo: texto}
+      sintomas: {tipo: lista, valores: [disnea, estridor, disfonia, disfagia, ninguno, otro]}
+      fibroscopia_realizada: {tipo: estado}
+      hallazgo_endoscopico: {tipo: texto}
+      complicacion_tardia: {tipo: lista, valores: [estenosis_traqueal, granuloma, traqueomalacia, fistula_traqueoesofagica, lesion_traqueal, hemorragia_tardia, ninguna, otra]}
+      nivel_confirmacion: {tipo: categoria, valores: [confirmada_endoscopia, diagnostico_clinico, sintomas_sin_confirmacion, sin_complicacion_documentada, sin_seguimiento_registrado]}
+      tratamiento: {tipo: texto}
+
+  - id: desenlace
+    titulo: Evolución y desenlace
+    variables:
+      dias_vm_total: {tipo: entero, unidad: días, rango: [0, 400]}
+      dias_estadia_uci: {tipo: entero, unidad: días, rango: [0, 400]}
+      decanulado_en_uci: {tipo: estado}
+      dias_tqt_a_decanulacion: {tipo: entero, rango: [0, 400]}
+      egreso_uci: {tipo: categoria, valores: [vivo, fallecido]}
+      muerte_relacionada_tqt: {tipo: estado}

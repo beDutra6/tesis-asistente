@@ -1,0 +1,265 @@
+"""Anonimización del texto de una historia clínica.
+
+Corre localmente, ANTES de que cualquier IA vea el texto.
+Detecta nombre, documento, nº de historia, contactos y fechas; borra los identificadores
+y pasa las fechas a días relativos al día 0 (ingreso).
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+         "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
+
+_FECHA_NUM = re.compile(r"\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4}|\d{2})\b")
+_FECHA_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_FECHA_TXT = re.compile(r"\b(\d{1,2})\s+de\s+(" + "|".join(MESES) + r")\s+(?:de|del)\s+(\d{4})\b", re.I)
+_CEDULA = re.compile(r"\b\d\.?\d{3}\.?\d{3}\s?[-‐–]\s?\d\b")
+_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
+_CELULAR = re.compile(r"\b09\d[\s-]?\d{3}[\s-]?\d{3}\b")
+
+
+def sin_tildes(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
+_TODAS: list[str] = []  # todas las etiquetas conocidas (se completa al cargar la configuración)
+
+
+def _patron_etiquetas(etiquetas: list[str]) -> re.Pattern:
+    partes = sorted((re.escape(sin_tildes(e)) for e in etiquetas), key=len, reverse=True)
+    conocidas = sorted((re.escape(sin_tildes(e)) for e in _TODAS), key=len, reverse=True)
+    siguiente = "|".join(conocidas + [r"[^\s:|]+"])
+    # Etiqueta al inicio de línea o tras un espacio, seguida de ':' y el valor.
+    # Se exige ':' para no confundir texto clínico ("Paciente estable...") con un campo.
+    # El valor termina antes del próximo campo "Etiqueta:" de la misma línea (los PDF suelen colapsar espacios):
+    # una etiqueta conocida o una sola palabra seguida de ':'.
+    return re.compile(r"(?:^|(?<=\s)|(?<=\|))(" + "|".join(partes)
+                      + r")[ \t]*:[ \t]*([^\n]+?)(?=[ \t]+(?:" + siguiente + r")[ \t]*:(?!\d)|[ \t]{2,}|\t|\||$)",
+                      re.I | re.M)
+
+
+@dataclass
+class Config:
+    etiquetas_nombre: list[str]
+    etiquetas_documento: list[str]
+    etiquetas_historia: list[str]
+    etiquetas_nacimiento: list[str]
+    etiquetas_ingreso: list[str]
+    etiquetas_borrar_valor: list[str]
+    etiquetas_familiares: list[str]
+    palabras_comunes: list[str]
+    nombres_extra: list[str] = field(default_factory=list)
+
+    @classmethod
+    def cargar(cls, ruta: Path) -> "Config":
+        d = yaml.safe_load(ruta.read_text(encoding="utf-8")) or {}
+        cfg = cls(**{k: list(d.get(k) or []) for k in cls.__dataclass_fields__})
+        _TODAS[:] = [e for k in cls.__dataclass_fields__ if k.startswith("etiquetas_") for e in getattr(cfg, k)]
+        return cfg
+
+
+@dataclass
+class Identidad:
+    nombres: set[str] = field(default_factory=set)     # tokens a borrar
+    nombre_completo: str = ""
+    documentos: set[str] = field(default_factory=set)  # solo dígitos
+    historias: set[str] = field(default_factory=set)
+    nacimiento: date | None = None
+    referencia: date | None = None
+
+
+@dataclass
+class Resultado:
+    paginas: list[str]
+    identidad: Identidad
+    restos: int                 # identificadores que siguen apareciendo después de anonimizar
+    detalle_restos: list[str]   # tipo + página, SIN el dato
+
+    @property
+    def estado(self) -> str:
+        if self.restos or not self.identidad.nombres:
+            return "revisar"
+        return "ok"
+
+
+def _parse_fecha(m: re.Match, tipo: str) -> date | None:
+    try:
+        if tipo == "num":
+            d, mth, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if y < 100:
+                y += 2000 if y < 50 else 1900
+            return date(y, mth, d)
+        if tipo == "iso":
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        return date(int(m.group(3)), MESES[m.group(2).lower()], int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def _fechas(texto: str) -> list[date]:
+    out = []
+    for pat, tipo in ((_FECHA_NUM, "num"), (_FECHA_ISO, "iso"), (_FECHA_TXT, "txt")):
+        out += [f for m in pat.finditer(texto) if (f := _parse_fecha(m, tipo))]
+    return out
+
+
+def detectar(texto: str, cfg: Config) -> Identidad:
+    ident = Identidad()
+    plano = sin_tildes(texto)
+    comunes = {sin_tildes(p).lower() for p in cfg.palabras_comunes}
+
+    for m in _patron_etiquetas(cfg.etiquetas_nombre).finditer(plano):
+        valor = re.split(r"\s{2,}|\d", m.group(2))[0]
+        tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", valor) if len(t) >= 3 and t.lower() not in comunes]
+        if tokens and not ident.nombre_completo:
+            ident.nombre_completo = " ".join(tokens)
+        ident.nombres.update(t.lower() for t in tokens)
+
+    for m in _patron_etiquetas(cfg.etiquetas_familiares).finditer(plano):
+        tokens = [t for t in re.findall(r"[A-Za-zÑñ']+", m.group(2)) if len(t) >= 3 and t[0].isupper()
+                  and t.lower() not in comunes]
+        ident.nombres.update(t.lower() for t in tokens)
+
+    for m in _patron_etiquetas(cfg.etiquetas_documento).finditer(plano):
+        digitos = re.sub(r"\D", "", m.group(2).split()[0] if m.group(2).split() else "")
+        if 6 <= len(digitos) <= 9:
+            ident.documentos.add(digitos)
+    for m in _CEDULA.finditer(plano):
+        ident.documentos.add(re.sub(r"\D", "", m.group(0)))
+
+    for m in _patron_etiquetas(cfg.etiquetas_historia).finditer(plano):
+        tok = m.group(2).split()[0] if m.group(2).split() else ""
+        digitos = re.sub(r"\D", "", tok)
+        if len(digitos) >= 4:
+            ident.historias.add(digitos)
+
+    for m in _patron_etiquetas(cfg.etiquetas_nacimiento).finditer(plano):
+        fs = _fechas(m.group(2))
+        if fs:
+            ident.nacimiento = fs[0]
+            break
+
+    for m in _patron_etiquetas(cfg.etiquetas_ingreso).finditer(plano):
+        fs = _fechas(m.group(2))
+        if fs:
+            ident.referencia = fs[0]
+            break
+    if ident.referencia is None:
+        candidatas = [f for f in _fechas(plano) if f != ident.nacimiento and f.year >= 2015]
+        ident.referencia = min(candidatas) if candidatas else None
+
+    for n in cfg.nombres_extra:
+        ident.nombres.update(t.lower() for t in re.findall(r"[A-Za-zÑñ']+", sin_tildes(n)) if len(t) >= 3)
+    return ident
+
+
+def _regex_digitos(d: str) -> re.Pattern:
+    # el número con o sin puntos, guiones o espacios entre dígitos
+    return re.compile(r"(?<!\d)" + r"[\s.\-‐–]?".join(d) + r"(?!\d)")
+
+
+def _regex_nombre(token: str) -> re.Pattern:
+    # coincide con o sin tildes, cualquier mayúscula
+    variantes = "".join(f"[{c}{_con_tilde(c)}]" if _con_tilde(c) else re.escape(c) for c in token)
+    return re.compile(r"(?<![\wÁÉÍÓÚáéíóúÑñÜü])" + variantes + r"(?![\wÁÉÍÓÚáéíóúÑñÜü])", re.I)
+
+
+def _con_tilde(c: str) -> str:
+    return {"a": "áÁ", "e": "éÉ", "i": "íÍ", "o": "óÓ", "u": "úüÚÜ", "n": "ñÑ"}.get(c.lower(), "")
+
+
+def _edad(nac: date, ref: date) -> int:
+    return ref.year - nac.year - ((ref.month, ref.day) < (nac.month, nac.day))
+
+
+def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
+    paginas = [unicodedata.normalize("NFC", p) for p in paginas]
+    ident = detectar("\n".join(paginas), cfg)
+    ref = ident.referencia
+
+    def dia(f: date | None, original: str) -> str:
+        if f is None:
+            return original
+        if ident.nacimiento and f == ident.nacimiento:
+            return f"[edad {_edad(f, ref)} años]" if ref else "[FECHA NACIMIENTO]"
+        if ref is None:
+            return "[FECHA]"
+        return f"[Día {(f - ref).days}]"
+
+    p_nacimiento = _patron_etiquetas(cfg.etiquetas_nacimiento)
+    p_borrar = _patron_etiquetas(cfg.etiquetas_borrar_valor + cfg.etiquetas_familiares)
+    p_nombre = _patron_etiquetas(cfg.etiquetas_nombre)
+    p_doc = _patron_etiquetas(cfg.etiquetas_documento + cfg.etiquetas_historia)
+    r_nombres = [_regex_nombre(t) for t in sorted(ident.nombres, key=len, reverse=True)]
+    r_docs = [_regex_digitos(d) for d in ident.documentos]
+    r_hist = [_regex_digitos(h) for h in ident.historias]
+
+    salida = []
+    for texto in paginas:
+        t = unicodedata.normalize("NFC", texto)
+        # 1) campos con etiqueta (se ubica sobre la versión sin tildes, que tiene el mismo largo en NFC)
+        for patron, reemplazo in ((p_nacimiento, None), (p_borrar, "[DATO PERSONAL]"),
+                                  (p_nombre, "[PACIENTE]"), (p_doc, "[IDENTIFICADOR]")):
+            plano = sin_tildes(t)
+            cambios = []
+            for m in patron.finditer(plano):
+                ini, fin = m.span(2)
+                if reemplazo is None:  # nacimiento -> edad
+                    fs = _fechas(m.group(2))
+                    nuevo = dia(fs[0], "") if fs else "[DATO PERSONAL]"
+                else:
+                    nuevo = reemplazo
+                cambios.append((ini, fin, nuevo))
+            for ini, fin, nuevo in reversed(cambios):
+                t = t[:ini] + nuevo + t[fin:]
+        # 2) identificadores sueltos en cualquier parte del texto
+        for r in r_nombres:
+            t = r.sub("[PACIENTE]", t)
+        for r in r_docs:
+            t = r.sub("[DOCUMENTO]", t)
+        for r in r_hist:
+            t = r.sub("[HISTORIA]", t)
+        t = _CEDULA.sub("[DOCUMENTO]", t)
+        t = _EMAIL.sub("[EMAIL]", t)
+        t = _CELULAR.sub("[TELEFONO]", t)
+        # 3) fechas -> días relativos
+        t = _FECHA_TXT.sub(lambda m: dia(_parse_fecha(m, "txt"), m.group(0)), t)
+        t = _FECHA_ISO.sub(lambda m: dia(_parse_fecha(m, "iso"), m.group(0)), t)
+        t = _FECHA_NUM.sub(lambda m: dia(_parse_fecha(m, "num"), m.group(0)), t)
+        salida.append(t)
+
+    if salida and ref:
+        salida[0] = f"[Día 0 = fecha de referencia (ingreso). Año: {ref.year}]\n" + salida[0]
+
+    restos, detalle = verificar(salida, ident, p_nombre)
+    return Resultado(salida, ident, restos, detalle)
+
+
+def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None = None) -> tuple[int, list[str]]:
+    """Busca identificadores que hayan quedado. Devuelve cantidad y detalle sin el dato."""
+    detalle = []
+    for i, t in enumerate(paginas, start=1):
+        if p_nombre is not None:
+            for m in p_nombre.finditer(sin_tildes(t)):
+                if m.group(2).strip() != "[PACIENTE]":
+                    detalle.append(f"campo de nombre con texto extra en página {i}")
+        plano = sin_tildes(t).lower()
+        for tok in ident.nombres:
+            if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
+                detalle.append(f"nombre en página {i}")
+        solo_dig = re.sub(r"[\s.\-‐–]", "", t)
+        for d in ident.documentos | ident.historias:
+            if d in solo_dig:
+                detalle.append(f"número identificador en página {i}")
+        if _CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t):
+            detalle.append(f"patrón de documento/contacto en página {i}")
+        if _FECHA_NUM.search(t) or _FECHA_ISO.search(t) or _FECHA_TXT.search(t):
+            detalle.append(f"fecha sin convertir en página {i}")
+    return len(detalle), detalle
