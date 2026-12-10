@@ -8,6 +8,10 @@ Cómo se arman los pacientes a partir de la carpeta de originales:
   - Cada subcarpeta es un paciente: se unen todos sus PDF en una sola historia.
   - Los PDF sueltos con el mismo nombre base son un paciente: "Historia.pdf" + "Historia (DO).pdf"
     (lo que va entre paréntesis al final del nombre indica una parte, como la descripción operatoria).
+    Un paréntesis solo con números, como "(1)", NO es una parte: es el duplicado que pone el navegador al
+    descargar otro archivo con el mismo nombre, o sea otro paciente.
+  - Antes de unir, se compara el nombre y el documento detectados en cada PDF. Si no coinciden, no se unen:
+    cada PDF entra como un paciente aparte, marcado con anonimización "revisar".
   - Primero va el archivo principal (sin paréntesis, o el más grande) y después las partes.
   - Las referencias no se ingresan: la subcarpeta "referencias" y los archivos cuyo nombre empieza con
     "registro" (por ejemplo, un registro de complicaciones hecho a mano para comparar).
@@ -21,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import db
-from .anonimizar import Config, anonimizar
+from .anonimizar import Config, Identidad, anonimizar, detectar
 from .vault import Rutas
 
 
@@ -53,7 +57,7 @@ def _docling(pdf: Path) -> list[str]:
 
 CARPETA_REFERENCIAS = "referencias"
 PREFIJOS_REFERENCIA = ("registro",)
-_SUFIJO_PARTE = re.compile(r"\s*\([^()]*\)\s*$")
+_SUFIJO_PARTE = re.compile(r"\s*\((?!\s*\d+\s*\))[^()]*\)\s*$")  # "(DO)" sí; "(1)" no
 
 
 def _plano(t: str) -> str:
@@ -115,6 +119,25 @@ def agrupar(carpeta: Path) -> tuple[list[Grupo], int]:
     return grupos, referencias
 
 
+def _clave_separada(g: Grupo, pdf: Path) -> str:
+    return f"{g.clave}#{pdf.name}"
+
+
+def _palabras(nombre: str) -> set[str]:
+    return set(re.findall(r"[a-zñ']{3,}", _plano(nombre)))
+
+
+def _misma_persona(a: Identidad, b: Identidad) -> bool:
+    """Falso solo si ambos PDF traen el dato y no coincide. Si a uno le falta (ej. una descripción operatoria
+    sin encabezado), no hay con qué comparar y se acepta."""
+    if a.documentos and b.documentos and not (a.documentos & b.documentos):
+        return False
+    na, nb = _palabras(a.nombre_completo), _palabras(b.nombre_completo)
+    if na and nb and not (na & nb):
+        return False
+    return True
+
+
 def _leer_claves(r: Rutas) -> dict[str, dict]:
     if not r.claves.exists():
         return {}
@@ -129,6 +152,48 @@ def _escribir_claves(r: Rutas, claves: dict[str, dict]) -> None:
         w.writeheader()
         for fila in sorted(claves.values(), key=lambda x: x["id"]):
             w.writerow({k: fila.get(k, "") for k in campos})
+
+
+def _nuevo_id(usados: set[int]) -> str:
+    n = max(usados, default=0) + 1
+    usados.add(n)
+    return f"{n:03d}"
+
+
+def _fila(pid: str, grupo: str, archivo: str, res) -> dict:
+    return {"id": pid, "grupo": grupo, "archivo": archivo,
+            "nombre_detectado": res.identidad.nombre_completo,
+            "documento_detectado": " ".join(sorted(res.identidad.documentos)),
+            "anio_referencia": res.identidad.referencia.year if res.identidad.referencia else ""}
+
+
+AVISO_SEPARADOS = ("archivos agrupados como un mismo paciente pero con nombre o documento distintos: "
+                   "se ingresaron por separado; revisar a qué paciente corresponde cada uno")
+
+
+def _ingresar_separados(r: Rutas, con, g: Grupo, paginas_por: list[list[str]], cfg, claves: dict,
+                        usados: set[int]) -> list[dict]:
+    """Cada PDF del grupo como un paciente aparte, marcado 'revisar'."""
+    salida = []
+    for pdf, pp in zip(g.archivos, paginas_por):
+        k = _clave_separada(g, pdf)
+        pid = claves[k]["id"] if k in claves else _nuevo_id(usados)
+        res = anonimizar(pp, cfg)
+        db.guardar_paciente(con, pid, res.paginas, "revisar")
+        claves[k] = _fila(pid, k, pdf.name, res)
+        salida.append({"paciente": pid, "archivos": 1, "paginas": len(res.paginas), "anonimizacion": "revisar",
+                       "restos": res.restos, "nombre_detectado": bool(res.identidad.nombres),
+                       "dia0_detectado": res.identidad.referencia is not None, "aviso": AVISO_SEPARADOS})
+    # si antes se había ingresado unido, esa fila ya no corresponde
+    viejo = claves.pop(g.clave, None)
+    if viejo and viejo["id"] not in {c["id"] for c in claves.values()}:
+        con.execute("DELETE FROM paginas WHERE paciente=?", (viejo["id"],))
+        con.execute("DELETE FROM paginas_fts WHERE paciente=?", (viejo["id"],))
+        con.execute("UPDATE pacientes SET anonimizacion='revisar', nota=? WHERE id=?",
+                    ("historia separada en otros pacientes por identidades distintas", viejo["id"]))
+        con.commit()
+    _escribir_claves(r, claves)
+    return salida
 
 
 def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehacer: bool = False,
@@ -150,28 +215,33 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
     resumen = []
     try:
         for g in grupos:
+            separadas = [_clave_separada(g, p) for p in g.archivos] if len(g.archivos) > 1 else []
+            if separadas and all(k in claves for k in separadas):
+                # ya se había detectado que eran personas distintas
+                if rehacer:
+                    paginas_por = [extraer_paginas(p, motor) for p in g.archivos]
+                    resumen += _ingresar_separados(r, con, g, paginas_por, cfg, claves, usados)
+                else:
+                    resumen += [{"paciente": claves[k]["id"], "resultado": "ya ingresado"} for k in separadas]
+                continue
             anterior = claves.get(g.clave)
+            cambiaron = bool(anterior) and anterior.get("archivo") != g.nombres
+            if anterior and anterior["id"] in ya and not rehacer and not cambiaron:
+                resumen.append({"paciente": anterior["id"], "resultado": "ya ingresado"})
+                continue
+            paginas_por = [extraer_paginas(p, motor) for p in g.archivos]
+            if len(paginas_por) > 1:
+                idents = [detectar("\n".join(pp), cfg) for pp in paginas_por]
+                if not all(_misma_persona(idents[0], i) for i in idents[1:]):
+                    resumen += _ingresar_separados(r, con, g, paginas_por, cfg, claves, usados)
+                    continue
             if anterior:
                 pid = anterior["id"]
             else:
-                n = max(usados, default=0) + 1
-                usados.add(n)
-                pid = f"{n:03d}"
-            cambiaron = bool(anterior) and anterior.get("archivo") != g.nombres
-            if pid in ya and not rehacer and not cambiaron:
-                resumen.append({"paciente": pid, "resultado": "ya ingresado"})
-                continue
-            paginas: list[str] = []
-            for pdf in g.archivos:
-                paginas.extend(extraer_paginas(pdf, motor))
-            res = anonimizar(paginas, cfg)
+                pid = _nuevo_id(usados)
+            res = anonimizar([t for pp in paginas_por for t in pp], cfg)
             db.guardar_paciente(con, pid, res.paginas, res.estado)
-            claves[g.clave] = {
-                "id": pid, "grupo": g.clave, "archivo": g.nombres,
-                "nombre_detectado": res.identidad.nombre_completo,
-                "documento_detectado": " ".join(sorted(res.identidad.documentos)),
-                "anio_referencia": res.identidad.referencia.year if res.identidad.referencia else "",
-            }
+            claves[g.clave] = _fila(pid, g.clave, g.nombres, res)
             _escribir_claves(r, claves)
             item = {"paciente": pid, "archivos": len(g.archivos), "paginas": len(res.paginas),
                     "anonimizacion": res.estado, "restos": res.restos,
@@ -234,7 +304,10 @@ def importar(r: Rutas, origen: Path, motor: str = "rapido", progreso=print) -> d
     # qué grupos de originales corresponden a lo importado
     destinos = {b.resolve() for _, b in copias}
     grupos, _ = agrupar(r.originales)
-    claves_importadas = {g.clave for g in grupos if any(p.resolve() in destinos for p in g.archivos)}
+    claves_importadas = set()
+    for g in grupos:
+        if any(p.resolve() in destinos for p in g.archivos):
+            claves_importadas |= {g.clave} | {_clave_separada(g, p) for p in g.archivos}
     resumen = ingestar(r, None, motor, False, progreso)
     ids = {fila["id"] for k, fila in _leer_claves(r).items() if k in claves_importadas}
     con = db.conectar(r)
@@ -263,7 +336,8 @@ def estado_general(r: Rutas) -> dict:
         return {"configurado": False}
     grupos, referencias = agrupar(r.originales)
     claves = _leer_claves(r)
-    sin_cargar = sum(1 for g in grupos if g.clave not in claves)
+    sin_cargar = sum(1 for g in grupos if g.clave not in claves
+                     and not all(_clave_separada(g, p) in claves for p in g.archivos))
     pacientes: dict[str, int] = {}
     revisar = []
     if r.db.exists():

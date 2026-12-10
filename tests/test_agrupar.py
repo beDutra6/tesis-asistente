@@ -142,3 +142,60 @@ def test_herramientas_mcp_registradas():
     nombres = {t.name for t in asyncio.run(app.list_tools())}
     assert {"estado_inicial", "abrir_carpeta_historias", "importar_historias", "numero_de_paciente",
             "ingestar_historias"} <= nombres
+
+
+ENC_RIVERO = ["Nombre: RIVERO PAZ, Marcela    C.I.: 1.234.567-8    Historia: 5550003",
+              "Fecha de nacimiento: 11/11/1955    Sexo: F"]
+ENC_OTRO = ["Nombre: OLIVERA SOSA, Néstor    C.I.: 6.543.210-1    Historia: 5550004",
+            "Fecha de nacimiento: 03/03/1949    Sexo: M"]
+
+
+def _base(tmp_path):
+    rr = rutas(tmp_path / "TesisVault", tmp_path / "TesisPrivado")
+    inicializar(rr)
+    return rr
+
+
+def test_duplicado_de_navegador_es_otro_paciente(tmp_path):
+    rr = _base(tmp_path)
+    escribir_pdf(rr.originales / "Historia clinica.pdf", ENC_RIVERO,
+                 [["INGRESO A UCI", "Fecha de ingreso: 01/02/2023"]])
+    escribir_pdf(rr.originales / "Historia clinica (1).pdf", ENC_OTRO,
+                 [["INGRESO A UCI", "Fecha de ingreso: 05/06/2023"]])
+    escribir_pdf(rr.originales / "Historia clinica ( 2 ).pdf", ENC_LOPEZ,
+                 [["INGRESO A UCI", "Fecha de ingreso: 07/07/2023"]])
+    grupos, _ = agrupar(rr.originales)
+    assert [len(g.archivos) for g in grupos] == [1, 1, 1]
+    res = ingestar(rr, progreso=lambda *_: None)
+    assert [(x["paciente"], x["paginas"], x["anonimizacion"]) for x in res] == [
+        ("001", 1, "ok"), ("002", 1, "ok"), ("003", 1, "ok")]
+
+
+def test_partes_con_identidad_distinta_no_se_unen(tmp_path):
+    from tesis_core.ingesta import estado_general
+    rr = _base(tmp_path)
+    escribir_pdf(rr.originales / "HC Rivero.pdf", ENC_RIVERO,
+                 [["INGRESO A UCI", "Fecha de ingreso: 01/02/2023"], ["EVOLUCIÓN", "Se plantea TQT."]])
+    # la "DO" en realidad es de otro paciente
+    escribir_pdf(rr.originales / "HC Rivero (DO).pdf", ENC_OTRO,
+                 [["DESCRIPCIÓN OPERATORIA 10/06/2023", "TQT percutánea guiada por FBC."]])
+    res = ingestar(rr, progreso=lambda *_: None)
+    assert [(x["paciente"], x["paginas"], x["anonimizacion"]) for x in res] == [
+        ("001", 2, "revisar"), ("002", 1, "revisar")]
+    assert all("aviso" in x for x in res)
+    con = sqlite3.connect(rr.db)
+    assert [f[0] for f in con.execute("SELECT anonimizacion FROM pacientes ORDER BY id")] == ["revisar", "revisar"]
+    texto = _plano(" ".join(x[0] for x in con.execute("SELECT texto FROM paginas")))
+    assert not [i for i in ["rivero", "olivera", "nestor", "1.234.567", "6.543.210"] if i in texto]
+    # la próxima vez no se vuelven a unir ni a duplicar
+    assert estado_general(rr)["historias_sin_cargar"] == 0
+    otra = ingestar(rr, progreso=lambda *_: None)
+    assert otra == [{"paciente": "001", "resultado": "ya ingresado"}, {"paciente": "002", "resultado": "ya ingresado"}]
+
+
+def test_parte_sin_encabezado_se_une(tmp_path):
+    rr = _base(tmp_path)
+    escribir_pdf(rr.originales / "HC Rivero.pdf", ENC_RIVERO, [["INGRESO A UCI", "Fecha de ingreso: 01/02/2023"]])
+    escribir_pdf(rr.originales / "HC Rivero (DO).pdf", [], [["DESCRIPCIÓN OPERATORIA", "TQT percutánea."]])
+    res = ingestar(rr, progreso=lambda *_: None)
+    assert [(x["paciente"], x["archivos"], x["paginas"], x["anonimizacion"]) for x in res] == [("001", 2, 2, "ok")]
