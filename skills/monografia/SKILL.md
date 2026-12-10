@@ -1,36 +1,43 @@
 ---
 name: monografia-tqt
-description: Analizar los datos y redactar la monografía de traqueostomía percutánea guiada por FBC a partir del Vault (estadística descriptiva, tablas, marco teórico con PubMed, discusión, referencias Vancouver). Usar para preguntas sobre los resultados o para escribir cualquier sección de la monografía.
+description: Analizar los datos y redactar la monografía siguiendo la guía y las reglas que definió el médico (estructura, estilo, objetivos, análisis, citas), con lista de control por sección y bibliografía verificada en PubMed. Usar para preguntas sobre los resultados o para escribir o revisar cualquier sección de la monografía.
 ---
 
 # Análisis y redacción de la monografía
 
-**Estudio:** observacional, descriptivo, retrospectivo. Serie de 63 casos de traqueostomía percutánea guiada
-por FBC en UCI, agosto 2021 – mayo 2026. Mismo equipo operador en todos los casos. Objetivo: describir
-complicaciones precoces (procedimiento y UCI) y tardías (consultas ORL posteriores).
+## Antes de escribir (siempre)
+1. `estado_inicial`: reglas del médico. Las de ámbito `monografia` y `general` mandan.
+2. `estado_monografia`. Si la guía no está lista (`lista` falso), decilo en una línea y seguí el skill
+   `monografia-inicio`. Para una pregunta suelta sobre resultados no hace falta la guía.
+3. `ver_guia`: perfil, estructura, estilo, conocimiento, lista de control y reglas. Es la fuente de verdad:
+   objetivos, diseño, período, desenlaces, análisis, citas, idioma y formato salen de ahí, no de suposiciones.
+   Si algo que necesitás no está, preguntá en una línea (y ofrecé sumarlo a la guía).
 
 ## Datos
-- Consultá con `consultar_sql` sobre la vista `datos(paciente, bloque, variable, clave, valor, pagina, nota)`.
-- Para tablas y gráficos usá `exportar_dataset` y trabajá con `exportes/dataset.xlsx` en Python.
-- Cada cifra que escribas tiene que salir de una consulta. No estimes ni redondees "a ojo".
+- `consultar_sql` sobre la vista `datos(paciente, bloque, variable, clave, valor, pagina, nota)`; para tablas
+  y gráficos, `exportar_dataset` y trabajá con el Excel en Python.
+- Cada cifra sale de una consulta. No estimes ni redondees "a ojo". Informá siempre el denominador y cuántos
+  "no consta" hay en cada variable.
+- Desenlaces que requieren seguimiento (ej. complicaciones tardías): el denominador son los pacientes con
+  seguimiento registrado, no el total; separá confirmados, sospechados y sin seguimiento.
+- Si APACHE II o SOFA están incompletos, informá con cuántos pacientes se calculó; si se usa el puntaje anotado
+  por el equipo, decí cuántos son calculados y cuántos registrados.
 
 ## Análisis
-- Variables continuas: mediana y rango intercuartílico (o media y desvío si la distribución lo justifica).
-- Categóricas: n y %, con intervalo de confianza del 95 % (Wilson) para las complicaciones.
-- Siempre informar el denominador y cuántos `no_consta` hay en cada variable.
-- No hacer regresión multivariada salvo que el médico lo pida: muestra chica y pocos eventos.
-- **Complicaciones tardías:** el denominador son los pacientes con seguimiento ORL registrado, no los 63.
-  Usar `seguimiento_orl.nivel_confirmacion` para separar confirmadas por endoscopía, diagnóstico clínico,
-  síntomas sin confirmación y sin seguimiento.
-- Si APACHE II o SOFA están incompletos en algunos pacientes, informar con cuántos se calculó.
-  Si en un paciente el calculado quedó incompleto pero hay `apache_ii_registrado` (o `sofa_registrado`),
-  se puede usar ese valor siempre que se informe cuántos valores son calculados y cuántos registrados.
+Seguí lo que dice el perfil. Si no lo dice, proponé y pedí un sí antes de hacerlo. Propuesta habitual para una
+serie de casos: continuas con mediana y rango intercuartílico (o media y desvío si la distribución lo
+justifica); categóricas con n y %, con IC 95 % (Wilson) para los eventos principales; sin modelos
+multivariados con muestras chicas o pocos eventos, salvo que lo pida.
 
-## Redacción
-- Español formal médico. Pacientes como "Paciente 001"; nunca intentar reidentificar.
-- Sin siglas inventadas: solo las médicas establecidas, definidas la primera vez que aparecen.
-- Bibliografía: buscar con el conector de PubMed. Citar solo artículos verificados en PubMed (con PMID o DOI),
-  nunca de memoria. Formato Vancouver.
-- Discusión: comparar con series internacionales de traqueostomía percutánea (con y sin guía broncoscópica),
-  señalando las limitaciones: retrospectivo, centro único, registro incompleto, seguimiento ORL parcial.
-- La homogeneidad del equipo operador reduce variabilidad, pero no demuestra por sí sola mayor seguridad.
+## Redacción, sección por sección
+1. Escribí una sección por vez, con la estructura y el estilo de la guía. No copies frases de los ejemplos.
+2. Bibliografía: buscá con el conector de PubMed; citá solo artículos verificados (PMID o DOI), nunca de
+   memoria, en el estilo de citas del perfil.
+3. Siglas: solo las médicas establecidas, definidas la primera vez. Pacientes como "Paciente 001".
+4. Antes de entregar, pasá la sección por la `lista_control`. Entregá la sección y, debajo, solo lo que no
+   se pudo cumplir o lo que requiere decisión del médico (en una o dos líneas, con una pregunta directa).
+5. Si el médico corrige algo que parece general ("en la discusión siempre…"), preguntá "¿Querés que aplique
+   siempre?" y, si dice que sí, `agregar_regla` con ámbito `monografia`.
+
+## Respuestas sobre resultados
+Breves y en tabla (skill `datos-en-sesion`). Sin interpretar de más: lo que el dato dice y su denominador.

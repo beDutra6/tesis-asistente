@@ -55,7 +55,7 @@ def datos_visor(r: Rutas) -> dict:
 
     pacientes = []
     for p in info:
-        vals = todos[p["id"]]
+        vals = {k: x for k, x in todos[p["id"]].items() if f"{k[0]}.{k[1]}" in d.por_clave}  # sin variables quitadas
         g = lambda b, v: _plano(vals.get((b, v)))  # noqa: E731
         apache, apache_origen = g("apache_ii", "apache_ii"), "calculado"
         if not isinstance(apache, (int, float)) and _hay(g("apache_ii", "apache_ii_registrado")):

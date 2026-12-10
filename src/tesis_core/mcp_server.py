@@ -20,7 +20,11 @@ no inventar siglas. Antes de extraer, leé el diccionario con `diccionario`. Us�
 páginas en lugar de leer la historia completa.
 Al comenzar cada conversación llamá a `estado_inicial`. Si no está configurado, seguí el skill `bienvenida`
 antes que cualquier otra cosa. El usuario es médico y no técnico: nunca le muestres rutas, comandos ni
-nombres de herramientas."""
+nombres de herramientas. Respuestas claras y concisas; preguntas directas, de a una.
+Reglas del médico: `estado_inicial` trae las reglas que pidió aplicar siempre; respetalas en todo. Si en la
+conversación dice algo que suena a regla general ("esto es obligatorio", "siempre", "nunca", una preferencia de
+formato o de criterio), preguntale en una línea: "¿Querés que aplique siempre?". Solo si dice que sí, guardala con
+`agregar_regla`. Ante la duda, preguntá; no asumas criterios clínicos ni de formato."""
 
 app = MCPServer("tesis", instructions=INSTRUCCIONES)
 
@@ -41,7 +45,17 @@ def _ok(fn, *a, **k) -> str:
 def estado_inicial() -> str:
     """Llamar al comenzar. Dice si la herramienta ya está configurada, cuántas historias esperan ser cargadas y
     cómo van los pacientes (pendiente / en_proceso / completo). No crea nada ni muestra datos personales."""
-    return _ok(estado_general, _r())
+    def _estado():
+        from . import monografia as m
+        r = _r()
+        e = estado_general(r)
+        if e.get("configurado"):
+            e["reglas"] = m.resumen_reglas(r) or "Sin reglas guardadas."
+            e["monografia_guia_lista"] = m.estado(r)["lista"]
+            from . import variables as v
+            e["variables_revisadas_por_el_medico"] = v.revisadas(r)
+        return e
+    return _ok(_estado)
 
 
 @app.tool()
@@ -104,6 +118,129 @@ def listar_pacientes(estado: str | None = None) -> str:
 def ver_diccionario(bloque: str | None = None) -> str:
     """Reglas y variables a extraer (bloque.variable, tipo, unidad, valores válidos)."""
     return _ok(s.diccionario, _r(), bloque)
+
+
+@app.tool()
+def tabla_variables(bloque: str | None = None) -> str:
+    """Tabla breve de las variables (por sección) para mostrarle al médico: nombre, tipo, opciones o unidad y nota."""
+    from . import variables as v
+    return _ok(v.tabla, _r(), bloque)
+
+
+@app.tool()
+def agregar_variable(bloque: str, nombre: str, tipo: str, opciones: list[str] | None = None,
+                     unidad: str | None = None, rango: list[float] | None = None, nota: str | None = None,
+                     titulo_bloque: str | None = None) -> str:
+    """Agrega una variable al diccionario del médico (solo con su confirmación explícita).
+    tipo: entero | decimal | texto | estado (si/no) | categoria (una opción) | lista (varias opciones).
+    bloque: id de una sección existente, o uno nuevo con titulo_bloque. nota: cómo se define o dónde buscarla.
+    Devuelve en cuántos pacientes ya cargados falta completarla."""
+    from . import variables as v
+    return _ok(v.agregar, _r(), bloque, nombre, tipo, opciones, unidad, rango, nota, titulo_bloque)
+
+
+@app.tool()
+def cambiar_variable(clave: str, tipo: str | None = None, opciones: list[str] | None = None,
+                     unidad: str | None = None, rango: list[float] | None = None, nota: str | None = None) -> str:
+    """Cambia la definición de una variable (bloque.variable), solo con confirmación del médico. Solo se tocan los
+    campos que se pasan. Avisa qué pacientes tienen valores que ya no cumplen la nueva definición."""
+    from . import variables as v
+    return _ok(v.cambiar, _r(), clave, tipo, opciones, unidad, rango, nota)
+
+
+@app.tool()
+def quitar_variable(clave: str) -> str:
+    """Quita una variable del diccionario (solo con confirmación del médico). Los valores cargados no se borran."""
+    from . import variables as v
+    return _ok(v.quitar, _r(), clave)
+
+
+@app.tool()
+def confirmar_variables() -> str:
+    """Anota que el médico revisó las variables y está de acuerdo. No se le vuelven a mostrar hasta que cambien."""
+    from . import variables as v
+    return _ok(v.confirmar, _r())
+
+
+@app.tool()
+def pacientes_sin_variable(clave: str) -> str:
+    """Pacientes que todavía no tienen cargada esa variable (para completar una variable nueva)."""
+    from . import variables as v
+    return _ok(lambda: ", ".join(v.pacientes_sin(_r(), clave)) or "Todos la tienen cargada.")
+
+
+@app.tool()
+def agregar_regla(texto: str, ambito: str = "general", obligatoria: bool = True) -> str:
+    """Guarda una regla del médico para aplicarla siempre. SOLO después de que el médico dijo que sí a
+    "¿Querés que aplique siempre?". texto: la regla en una frase clara, en sus palabras.
+    ambito: general | extraccion | datos | monografia. obligatoria=False si es una preferencia."""
+    from . import monografia as m
+    return _ok(m.agregar_regla, _r(), texto, ambito, obligatoria)
+
+
+@app.tool()
+def ver_reglas(ambito: str | None = None) -> str:
+    """Reglas guardadas por el médico (todas, o las de un ámbito más las generales)."""
+    from . import monografia as m
+    return _ok(m.ver_reglas, _r(), ambito)
+
+
+@app.tool()
+def cambiar_regla(id: int, texto: str | None = None, ambito: str | None = None, obligatoria: bool | None = None) -> str:
+    """Modifica una regla guardada, solo si el médico lo pide."""
+    from . import monografia as m
+    return _ok(m.cambiar_regla, _r(), id, texto, ambito, obligatoria)
+
+
+@app.tool()
+def quitar_regla(id: int) -> str:
+    """Quita una regla guardada, solo si el médico lo pide."""
+    from . import monografia as m
+    return _ok(m.quitar_regla, _r(), id)
+
+
+@app.tool()
+def estado_monografia() -> str:
+    """Qué documentos dejó el médico para la monografía (protocolo, ejemplos, bibliografía), qué secciones de la
+    guía están armadas y cuántas reglas hay."""
+    from . import monografia as m
+    return _ok(m.estado, _r())
+
+
+@app.tool()
+def abrir_carpeta_monografia() -> str:
+    """Crea y abre en la pantalla del médico la carpeta de la monografía, con las subcarpetas protocolo,
+    ejemplos y bibliografia, para que deje ahí sus documentos (PDF, Word o texto)."""
+    from . import monografia as m
+
+    def _abrir():
+        m.abrir_carpeta(_r())
+        return "Listo: se abrió la carpeta de la monografía en la pantalla del usuario."
+    return _ok(_abrir)
+
+
+@app.tool()
+def leer_documento(nombre: str, desde: int = 1, hasta: int | None = None) -> str:
+    """Lee un documento de las carpetas de la monografía (nombre o parte del nombre), por partes.
+    Los ejemplos sirven para estructura y estilo: nunca copiar su texto."""
+    from . import monografia as m
+    return _ok(m.leer_documento, _r(), nombre, desde, hasta)
+
+
+@app.tool()
+def guardar_guia(seccion: str, contenido: str) -> str:
+    """Guarda una sección de la guía de la monografía (markdown), después de mostrársela al médico y que la apruebe.
+    seccion: perfil | estructura | estilo | conocimiento | lista_control. Guarda la versión anterior."""
+    from . import monografia as m
+    return _ok(m.guardar_guia, _r(), seccion, contenido)
+
+
+@app.tool()
+def ver_guia(seccion: str | None = None) -> str:
+    """La guía de la monografía (todas las secciones o una) más las reglas de la monografía. Leerla antes de
+    escribir cualquier parte."""
+    from . import monografia as m
+    return _ok(m.ver_guia, _r(), seccion)
 
 
 @app.tool()
