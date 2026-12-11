@@ -48,18 +48,25 @@ Proponele empezar: "¿Querés que extraiga los datos del Paciente 001?" A partir
 `extraccion-historias`.
 
 ## Si el asistente no arranca
-Casi siempre es porque falta instalar el programa que lo hace funcionar (pasa la primera vez en una
-computadora nueva). No le pidas que espere ni que use la Terminal.
-La instalación la hace él con un doble clic: vos no la corras (Claude no puede descargar programas desde
-el chat, y no hay que intentar saltear esa protección).
-1. El instalador ya está en su computadora, dentro del plugin: en la carpeta `instalar` que está dos niveles
+El plugin trae dos conectores, "tesis" y "tesis-mac"; en cada computadora funciona uno y el otro puede
+figurar con error. Eso es normal: si las herramientas responden, ignoralo y no lo menciones.
+
+Si ninguna responde, casi siempre es la primera vez en una computadora nueva: en Mac el asistente se
+instala solo en segundo plano y puede no llegar a tiempo en el primer arranque.
+1. Primera vez que pasa: "Me estoy terminando de instalar. Cerrá Claude por completo (en Mac: Cmd+Q; en
+   Windows: clic derecho en el ícono junto al reloj → Salir), esperá unos tres minutos, abrilo de nuevo y
+   escribime Empezar."
+2. Si vuelve a pasar después de eso, seguí con el instalador de doble clic (abajo). Vos no lo corras
+   (Claude no puede descargar programas desde el chat, y no hay que intentar saltear esa protección).
+Instalador de doble clic:
+- El instalador ya está en su computadora, dentro del plugin: en la carpeta `instalar` que está dos niveles
    arriba de la carpeta de este skill (la "base directory" de este skill, subir a la raíz del plugin):
    - Mac: `instalar/Instalar en Mac.command`
    - Windows: `instalar/Instalar en Windows.cmd`
-2. Mostráselo en pantalla: en Mac `open -R "<ruta del archivo>"` (abre el Finder con el archivo marcado);
+- Mostráselo en pantalla: en Mac `open -R "<ruta del archivo>"` (abre el Finder con el archivo marcado);
    en Windows `explorer /select,"<ruta del archivo>"`. Si no podés, copialo a su Escritorio y decile que
    está ahí.
-3. Decile, corto:
+- Decile, corto:
    - "Falta instalar una parte del asistente. Te abrí una ventana con un archivo marcado: hacele doble clic."
    - Mac: "Se abre una ventana negra que trabaja sola uno o dos minutos. Cuando la Mac pida tu contraseña
      (la de encender la computadora) en una ventanita, escribila y tocá OK. Si la Mac dice que no puede
@@ -68,7 +75,7 @@ el chat, y no hay que intentar saltear esa protección).
      ejecutarlo, tocá Más información → Ejecutar de todas formas."
    - "Cuando termine, cerrá Claude por completo (Mac: Cmd+Q; Windows: clic derecho en el ícono junto al
      reloj → Salir), abrilo de nuevo y escribime Empezar."
-4. Si no encontrás el archivo o no podés mostrárselo: que le pida a quien le instaló el asistente que lo
+- Si no encontrás el archivo o no podés mostrárselo: que le pida a quien le instaló el asistente que lo
    instale en esa computadora. No le muestres el error técnico ni le pidas usar la Terminal.
 
 ## Privacidad

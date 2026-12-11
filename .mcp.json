@@ -3,6 +3,10 @@
     "tesis": {
       "command": "uv",
       "args": ["run", "--project", "${CLAUDE_PLUGIN_ROOT}", "--quiet", "tesis-mcp"]
+    },
+    "tesis-mac": {
+      "command": "/bin/sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/instalar/arrancar-mac.sh"]
     }
   }
 }
