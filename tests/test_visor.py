@@ -34,7 +34,7 @@ def test_datos_resumen_y_detalle(tmp_path):
     assert p1["resumen"]["apache_ii"] == 14 and p1["resumen"]["apache_origen"] == "registrado"
     assert p1["resumen"]["compl_uci"] == ["obstruccion_canula"] and p2["resumen"]["compl_procedimiento"] == []
     assert p1["detalle"]["sofa.plaquetas"]["valor"] == "no_consta"
-    assert p1["detalle"]["sofa.sofa"]["valor"] == "incompleto" and p1["detalle"]["sofa.sofa"]["faltan"]
+    assert isinstance(p1["detalle"]["sofa.sofa"]["valor"], int) and "plaquetas" in p1["detalle"]["sofa.sofa"]["nota"]
     assert p3["resumen"]["cargadas"] == 0 and p1["estado"] == "completo"
     # nunca el texto de las páginas
     assert "Texto anonimizado" not in json.dumps(d, ensure_ascii=False)

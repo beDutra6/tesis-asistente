@@ -22,7 +22,8 @@ description: Analizar los datos y redactar la monografía siguiendo la guía y l
   "no consta" hay en cada variable.
 - Desenlaces que requieren seguimiento (ej. complicaciones tardías): el denominador son los pacientes con
   seguimiento registrado, no el total; separá confirmados, sospechados y sin seguimiento.
-- Si APACHE II o SOFA están incompletos, informá con cuántos pacientes se calculó; si se usa el puntaje anotado
+- Si APACHE II está incompleto, informá con cuántos pacientes se calculó. En SOFA, lo que faltaba se contó como normal
+  (figura en "contados como normales"): decilo en métodos y en cuántos pacientes pasó; si se usa el puntaje anotado
   por el equipo, decí cuántos son calculados y cuántos registrados.
 
 ## Análisis

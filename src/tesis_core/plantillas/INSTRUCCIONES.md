@@ -23,7 +23,7 @@ retrospectivo (agosto 2021 – mayo 2026). Objetivo: describir complicaciones pr
 5. Fechas: aparecen reales con el día desde el ingreso al lado ("24/06/2023 [Día n]", día 0 = ingreso).
 6. No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, APACHE II, PaFi,
    PEEP, FiO2, INR, IMC, HTA, EPOC). Lo demás, escrito completo.
-7. APACHE II, SOFA, PaFi e IMC los calcula el programa. Si falta un componente queda "incompleto": no estimarlo.
+7. APACHE II, SOFA, PaFi e IMC los calcula el programa. APACHE II: si falta un componente queda "incompleto". SOFA: lo que falta se cuenta como normal y queda anotado.
 8. Complicaciones tardías: solo algunos pacientes tuvieron consulta ORL. No calcular incidencia sobre los 63
    como si todos hubieran tenido el mismo seguimiento; usar `nivel_confirmacion`.
 9. Nunca abrir la carpeta privada (`TesisPrivado`): tiene los originales y la tabla de identidades.

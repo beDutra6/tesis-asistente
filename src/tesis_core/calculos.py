@@ -2,7 +2,8 @@
 
 APACHE II: Knaus WA et al. Crit Care Med 1985;13:818-29.
 SOFA:      Vincent JL et al. Intensive Care Med 1996;22:707-10.
-Si falta un componente, el puntaje queda 'incompleto' (no se estima).
+APACHE II: si falta un componente, queda 'incompleto'.
+SOFA: lo que falta se cuenta como normal (0 puntos) y se anota cuál.
 """
 from __future__ import annotations
 
@@ -128,59 +129,71 @@ def apache_ii(c: dict, edad) -> dict:
 
 
 def sofa(c: dict) -> dict:
+    """SOFA. Lo que falta se cuenta como normal (0 puntos), como es habitual, y queda anotado en
+    'contados_como_normales' para poder informarlo en la monografía."""
     g = {k: (_num(v) if k not in ("soporte_ventilatorio", "dobutamina") else v) for k, v in c.items()}
-    faltan, det = [], {}
+    normales, det = [], {}
 
     pf, sop = g.get("pao2_fio2"), g.get("soporte_ventilatorio")
-    if pf is None or sop in (None, NC):
-        faltan.append("respiratorio (PaO2/FiO2 + soporte ventilatorio)")
+    if pf is None:
+        normales.append("PaO2/FiO2")
+        det["respiratorio"] = 0
     else:
         p = _por_umbral(pf, [(400, 0)], [(100, 4), (200, 3), (300, 2), (400, 1)])
+        if sop in (None, NC):
+            normales.append("soporte ventilatorio")  # sin el dato, sin soporte: tope de 2 puntos
         det["respiratorio"] = p if sop == "si" else min(p, 2)
 
     if g.get("plaquetas") is None:
-        faltan.append("plaquetas")
+        normales.append("plaquetas")
+        det["coagulacion"] = 0
     else:
         det["coagulacion"] = _por_umbral(g["plaquetas"], [], [(20, 4), (50, 3), (100, 2), (150, 1)])
 
     if g.get("bilirrubina") is None:
-        faltan.append("bilirrubina")
+        normales.append("bilirrubina")
+        det["higado"] = 0
     else:
         det["higado"] = _por_umbral(g["bilirrubina"], [(12, 4), (6, 3), (2, 2), (1.2, 1)], [])
 
     na, ad, do, dobu, pam = (g.get("noradrenalina"), g.get("adrenalina"), g.get("dopamina"),
                              g.get("dobutamina"), g.get("pam"))
-    if None in (na, ad, do, pam) or dobu in (None, NC):
-        faltan.append("cardiovascular (PAM + vasopresores)")
+    for nombre, x in (("noradrenalina", na), ("adrenalina", ad), ("dopamina", do)):
+        if x is None:
+            normales.append(nombre)
+    if dobu in (None, NC):
+        normales.append("dobutamina")
+    if pam is None:
+        normales.append("PAM")
+    na, ad, do = na or 0, ad or 0, do or 0
+    if do > 15 or ad > 0.1 or na > 0.1:
+        cv = 4
+    elif do > 5 or ad > 0 or na > 0:
+        cv = 3
+    elif do > 0 or dobu == "si":
+        cv = 2
+    elif pam is not None and pam < 70:
+        cv = 1
     else:
-        if do > 15 or ad > 0.1 or na > 0.1:
-            cv = 4
-        elif do > 5 or ad > 0 or na > 0:
-            cv = 3
-        elif do > 0 or dobu == "si":
-            cv = 2
-        elif pam < 70:
-            cv = 1
-        else:
-            cv = 0
-        det["cardiovascular"] = cv
+        cv = 0
+    det["cardiovascular"] = cv
 
     if g.get("glasgow") is None:
-        faltan.append("glasgow")
+        normales.append("Glasgow")
+        det["neurologico"] = 0
     else:
         det["neurologico"] = _por_umbral(g["glasgow"], [(15, 0)], [(6, 4), (10, 3), (13, 2), (15, 1)])
 
     cr, diu = g.get("creatinina"), g.get("diuresis_24h")
-    if cr is None and diu is None:
-        faltan.append("renal (creatinina o diuresis)")
-    else:
-        p_cr = _por_umbral(cr, [(5, 4), (3.5, 3), (2, 2), (1.2, 1)], []) if cr is not None else 0
-        p_diu = 4 if diu is not None and diu < 200 else (3 if diu is not None and diu < 500 else 0)
-        det["renal"] = max(p_cr, p_diu)
+    if cr is None:
+        normales.append("creatinina")
+    if diu is None:
+        normales.append("diuresis")
+    p_cr = _por_umbral(cr, [(5, 4), (3.5, 3), (2, 2), (1.2, 1)], []) if cr is not None else 0
+    p_diu = 4 if diu is not None and diu < 200 else (3 if diu is not None and diu < 500 else 0)
+    det["renal"] = max(p_cr, p_diu)
 
-    if faltan:
-        return {"valor": "incompleto", "faltan": faltan, "detalle": det}
-    return {"valor": sum(det.values()), "faltan": [], "detalle": det}
+    return {"valor": sum(det.values()), "faltan": [], "contados_como_normales": normales, "detalle": det}
 
 
 def pafi(pao2, fio2):

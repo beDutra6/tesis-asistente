@@ -74,6 +74,9 @@ def datos_visor(r: Rutas) -> dict:
             item = {"valor": valor, "pagina": (x or {}).get("pagina"), "nota": (x or {}).get("nota")}
             if x and isinstance(x["valor"], dict) and x["valor"].get("faltan"):
                 item["faltan"] = x["valor"]["faltan"]
+            if x and isinstance(x["valor"], dict) and x["valor"].get("contados_como_normales"):
+                item["nota"] = ("Contados como normales (sin dato): "
+                                + ", ".join(x["valor"]["contados_como_normales"]))
             detalle[v.clave] = item
         pacientes.append({
             "id": p["id"], "estado": p["estado"], "anonimizacion": p["anonimizacion"], "paginas": p["paginas"],

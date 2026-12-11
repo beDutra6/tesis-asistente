@@ -35,9 +35,9 @@ Ejemplo:
 
 | Paciente | APACHE II | SOFA | IOT→TQT (d) |
 |---|---|---|---|
-| 001 | 14 (reg.) | incompleto | 13 |
+| 001 | 14 (reg.) | 2* | 13 |
 
-SOFA incompleto: no hay plaquetas ni bilirrubina en la historia. ¿Los cargás del sistema del laboratorio o queda s/d?
+*SOFA con plaquetas y bilirrubina contadas como normales (no están en la historia). ¿Los cargás del laboratorio o queda así?
 
 ## No hacer
 - No mostrar rutas, comandos ni nombres de herramientas.

@@ -99,3 +99,13 @@ def test_exportar(r):
     archivos = s.exportar(r)
     assert any(a.endswith("dataset.xlsx") for a in archivos)
     assert (r.exportes / "resumenes" / "Paciente_001.md").exists()
+
+
+def test_sofa_cuenta_como_normal_lo_que_falta():
+    # caso del médico: PaFi 340 con soporte (1) + Glasgow 14 (1); sin PAM ni diuresis
+    c = {"pao2_fio2": 340, "soporte_ventilatorio": "si", "plaquetas": 210, "bilirrubina": 0.8,
+         "noradrenalina": 0, "adrenalina": 0, "dopamina": 0, "dobutamina": "no", "glasgow": 14,
+         "creatinina": 0.9, "pam": "no_consta"}
+    r = calculos.sofa(c)
+    assert r["valor"] == 2 and r["contados_como_normales"] == ["PAM", "diuresis"]
+    assert calculos.sofa({})["valor"] == 0

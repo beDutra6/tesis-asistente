@@ -179,7 +179,9 @@ def ver(r: Rutas, pid: str) -> str:
                 if isinstance(val, list):
                     val = ", ".join(val)
                 if isinstance(val, dict):  # puntaje calculado
-                    val = f"{val.get('valor')}" + (f" (faltan: {', '.join(val['faltan'])})" if val.get("faltan") else "")
+                    val = (f"{val.get('valor')}" + (f" (faltan: {', '.join(val['faltan'])})" if val.get("faltan") else "")
+                           + (f" (contados como normales: {', '.join(val['contados_como_normales'])})"
+                              if val.get("contados_como_normales") else ""))
                 origen = f" [p{x['pagina']}]" if x["pagina"] and x["pagina"] != "calculado" else ""
                 nota = f" — {x['nota']}" if x["nota"] else ""
                 out.append(f"- {v.nombre}: {val}{origen}{nota}")
