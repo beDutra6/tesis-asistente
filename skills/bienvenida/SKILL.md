@@ -50,16 +50,26 @@ Proponele empezar: "¿Querés que extraiga los datos del Paciente 001?" A partir
 ## Si el asistente no arranca
 Casi siempre es porque falta instalar el programa que lo hace funcionar (pasa la primera vez en una
 computadora nueva). No le pidas que espere ni que use la Terminal.
-1. Si podés correr comandos en su computadora, decile en una línea: "Falta instalar una parte del asistente.
-   ¿La instalo? Tarda un par de minutos." Con su sí, corré el instalador oficial (no otro):
-   - Mac: `curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh`
-     Avisale antes: "Te va a aparecer una ventana de la Mac pidiendo tu contraseña (la de encender la
-     computadora). Escribila y tocá OK."
-   - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex"`
-2. Si terminó bien: "Listo. Ahora cerrá Claude por completo (en Mac: Cmd+Q; en Windows: clic derecho en el
-   ícono junto al reloj → Salir), abrilo de nuevo y escribime Empezar."
-3. Si no podés correr comandos o falla: decile que le pida a quien le instaló el asistente que corra el
-   instalador en esa computadora. No le muestres el error técnico.
+La instalación la hace él con un doble clic: vos no la corras (Claude no puede descargar programas desde
+el chat, y no hay que intentar saltear esa protección).
+1. El instalador ya está en su computadora, dentro del plugin: en la carpeta `instalar` que está dos niveles
+   arriba de la carpeta de este skill (la "base directory" de este skill, subir a la raíz del plugin):
+   - Mac: `instalar/Instalar en Mac.command`
+   - Windows: `instalar/Instalar en Windows.cmd`
+2. Mostráselo en pantalla: en Mac `open -R "<ruta del archivo>"` (abre el Finder con el archivo marcado);
+   en Windows `explorer /select,"<ruta del archivo>"`. Si no podés, copialo a su Escritorio y decile que
+   está ahí.
+3. Decile, corto:
+   - "Falta instalar una parte del asistente. Te abrí una ventana con un archivo marcado: hacele doble clic."
+   - Mac: "Se abre una ventana negra que trabaja sola uno o dos minutos. Cuando la Mac pida tu contraseña
+     (la de encender la computadora) en una ventanita, escribila y tocá OK. Si la Mac dice que no puede
+     abrir el archivo: clic derecho sobre él → Abrir → Abrir."
+   - Windows: "Se abre una ventana que trabaja sola uno o dos minutos. Si Windows pregunta si querés
+     ejecutarlo, tocá Más información → Ejecutar de todas formas."
+   - "Cuando termine, cerrá Claude por completo (Mac: Cmd+Q; Windows: clic derecho en el ícono junto al
+     reloj → Salir), abrilo de nuevo y escribime Empezar."
+4. Si no encontrás el archivo o no podés mostrárselo: que le pida a quien le instaló el asistente que lo
+   instale en esa computadora. No le muestres el error técnico ni le pidas usar la Terminal.
 
 ## Privacidad
 - Si te escribe el nombre de un paciente, no lo repitas; usá `numero_de_paciente` para saber su número y
