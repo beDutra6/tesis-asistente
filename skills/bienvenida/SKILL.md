@@ -11,7 +11,7 @@ SQLite, terminal o ingesta. Decí "la carpeta de historias", "cargar las histori
 Hacé vos todo lo técnico con las herramientas; a él solo le pedís cosas que pueda hacer con el mouse.
 
 ## 1. Ver en qué punto está
-Llamá a `estado_inicial`.
+Llamá a `estado_inicial`. Si la herramienta no existe o no responde, seguí "Si el asistente no arranca" (abajo).
 - Si `configurado` es falso → seguí con el paso 2.
 - Si ya está configurado → saltá al paso 3 o, si hay historias sin cargar, al paso 4.
 
@@ -46,6 +46,20 @@ resultado en lenguaje simple: "Cargué 3 historias: Pacientes 001, 002 y 003."
 ## 5. Próximo paso
 Proponele empezar: "¿Querés que extraiga los datos del Paciente 001?" A partir de ahí seguí el skill
 `extraccion-historias`.
+
+## Si el asistente no arranca
+Casi siempre es porque falta instalar el programa que lo hace funcionar (pasa la primera vez en una
+computadora nueva). No le pidas que espere ni que use la Terminal.
+1. Si podés correr comandos en su computadora, decile en una línea: "Falta instalar una parte del asistente.
+   ¿La instalo? Tarda un par de minutos." Con su sí, corré el instalador oficial (no otro):
+   - Mac: `curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh`
+     Avisale antes: "Te va a aparecer una ventana de la Mac pidiendo tu contraseña (la de encender la
+     computadora). Escribila y tocá OK."
+   - Windows: `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex"`
+2. Si terminó bien: "Listo. Ahora cerrá Claude por completo (en Mac: Cmd+Q; en Windows: clic derecho en el
+   ícono junto al reloj → Salir), abrilo de nuevo y escribime Empezar."
+3. Si no podés correr comandos o falla: decile que le pida a quien le instaló el asistente que corra el
+   instalador en esa computadora. No le muestres el error técnico.
 
 ## Privacidad
 - Si te escribe el nombre de un paciente, no lo repitas; usá `numero_de_paciente` para saber su número y

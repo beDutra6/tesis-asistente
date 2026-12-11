@@ -14,7 +14,7 @@ y esperá a que los acepte. No te rindas sin antes pedírmelos.
 1. Instalá el programa corriendo en esta computadora (no en un entorno aislado) el instalador oficial:
    - En Mac, en Terminal:
      curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh
-     (al final la Mac pide la contraseña de la computadora: avisame para que la escriba yo).
+     (al final la Mac muestra una ventana pidiendo la contraseña de la computadora: avisame para que la escriba yo).
    - En Windows, en PowerShell:
      irm https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/windows.ps1 | iex
    Si con los permisos igual no podés correrlo vos, abrime la Terminal (Mac) o PowerShell (Windows),
@@ -33,7 +33,7 @@ El plugin se carga recién en una conversación nueva; por eso el paso final es 
 ## Si el mensaje no alcanza (instalación a mano, 3 pasos)
 
 1. **Programa.**
-   - Mac: abrir Terminal, pegar la línea de abajo, Enter y escribir la contraseña de la computadora cuando la pida.
+   - Mac: doble clic en instalar/Instalar en Mac.command (si la Mac no lo deja abrir: clic derecho → Abrir), o abrir Terminal, pegar la línea de abajo y Enter. La contraseña la pide la Mac en una ventana.
      ```
      curl -LsSf https://raw.githubusercontent.com/beDutra6/tesis-asistente/main/instalar/mac.sh | sh
      ```
