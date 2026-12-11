@@ -14,8 +14,8 @@ from .ingesta import abrir_carpeta, buscar_numero, estado_general, importar, ing
 from .vault import inicializar, rutas
 
 INSTRUCCIONES = """Vault local de la monografía (traqueostomía percutánea guiada por FBC, serie de casos en UCI).
-Todo el texto está anonimizado. Los pacientes se nombran "Paciente 001". Las fechas son días relativos
-("[Día 5]" = 5 días después del ingreso). Reglas: no inventar datos (usar no_consta), citar la página de origen,
+Todo el texto está anonimizado. Los pacientes se nombran "Paciente 001". Las fechas son las reales y llevan al lado
+el día relativo ("24/06/2023 [Día 5]" = 5 días después del ingreso). Reglas: no inventar datos (usar no_consta), citar la página de origen,
 no inventar siglas. Antes de extraer, leé el diccionario con `diccionario`. Usá `mapa` y `buscar` para ubicar
 páginas en lugar de leer la historia completa.
 Al comenzar cada conversación llamá a `estado_inicial`. Si no está configurado, seguí el skill `bienvenida`

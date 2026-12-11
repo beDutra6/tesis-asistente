@@ -32,8 +32,8 @@ la primera versión.
 7. **"no" ≠ "no_consta".** En complicaciones, `no` solo si la historia lo dice explícitamente.
 8. **Puntajes por código, no por la IA.** La IA extrae componentes; `calculos.py` calcula APACHE II (peores
    valores primeras 24 h de UCI), SOFA (24 h previas a la TQT), PaFi e IMC. Si falta un componente → "incompleto".
-9. **Fechas → días relativos** ("[Día n]", día 0 = ingreso). Solo se conserva el año (en el encabezado de la
-   página 1 y en `claves.csv`).
+9. **Fechas reales + día relativo**: "24/06/2023 [Día n]", día 0 = ingreso. Decisión de Bruno (0.4.6): las
+   fechas exactas no se borran. La fecha de nacimiento sí se cambia por la edad.
 10. **Motor de PDF por defecto: pypdfium2** (rápido; los PDF son digitales). Docling queda opcional
     (`--motor docling`) porque en CPU sería lentísimo para ~38.000 páginas.
 11. **Datos reales nunca en la nube ni en el repo.** La prueba con historias reales se hace en la máquina de Bruno.

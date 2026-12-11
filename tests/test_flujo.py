@@ -13,7 +13,7 @@ from ficticias import generar
 
 IDENTIFICADORES = ["maria", "gonzalez", "perez", "ines", "carlos", "martinez", "juan", "pablo", "rodriguez",
                    "silva", "3.456.789", "3456789", "1234567", "7654321", "099 123", "correo.com", "italia",
-                   "14/03/1958", "10/05/2023", "02/11/1980"]
+                   "14/03/1958", "02/11/1980"]  # nacimientos (las demás fechas se conservan)
 
 
 def _plano(t):
@@ -51,7 +51,7 @@ def test_claves_en_privado(r):
 def test_pacientes_y_mapa(r):
     ps = s.pacientes(r)
     assert [p["id"] for p in ps] == ["001", "002"] and all(p["anonimizacion"] == "ok" for p in ps)
-    assert re.search(r"p\s+4 \| DESCRIPCIÓN OPERATORIA \[Día 8\].*FBC", s.mapa(r, "1"))
+    assert re.search(r"p\s+4 \| DESCRIPCIÓN OPERATORIA [\d/]*\s*\[Día 8\].*FBC", s.mapa(r, "1"))
 
 
 def test_buscar_sin_tildes(r):

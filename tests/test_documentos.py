@@ -44,16 +44,16 @@ def test_fechas_sin_anio(tmp_path):
                "Inicio de síntomas el 18/6. Ingresa a sala el 24/6 y se intuba el 25/06. "
                "Traqueostomía el 3 de julio. Alta el 11/7. TA 12/8, Glasgow 15/15, dolor 7/10."]
     texto = _plano(anonimizar(paginas, _cfg(tmp_path)).paginas[0])
-    assert "el [dia -2]" in texto and "el [dia 4]" in texto and "el [dia 5]" in texto
-    assert "[dia 13]" in texto and "el [dia 21]" in texto
-    for fecha in ["18/6", "24/6", "25/06", "11/7", "3 de julio"]:
-        assert fecha not in texto, fecha
+    # las fechas reales se conservan y llevan el día relativo al lado
+    for fecha in ["el 18/6 [dia -2]", "el 24/6 [dia 4]", "el 25/06 [dia 5]", "el 3 de julio [dia 13]",
+                  "el 11/7 [dia 21]", "20/06/2023 [dia 0]"]:
+        assert fecha in texto, fecha
     assert "ta 12/8" in texto and "15/15" in texto and "7/10" in texto  # valores clínicos
 
 
 def test_fecha_sin_anio_cambio_de_anio(tmp_path):
     paginas = [_enc("CI: 41234567") + "Fecha de ingreso: 28/12/2023\nSe extuba el 2/1."]
-    assert "el [dia 5]" in _plano(anonimizar(paginas, _cfg(tmp_path)).paginas[0])
+    assert "el 2/1 [dia 5]" in _plano(anonimizar(paginas, _cfg(tmp_path)).paginas[0])
 
 
 def test_no_corta_la_historia(tmp_path):

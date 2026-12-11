@@ -1,8 +1,8 @@
 """Anonimización del texto de una historia clínica.
 
 Corre localmente, ANTES de que cualquier IA vea el texto.
-Detecta nombre, documento, nº de historia, contactos y fechas; borra los identificadores
-y pasa las fechas a días relativos al día 0 (ingreso).
+Detecta nombre, documento, nº de historia y contactos y los borra. Las fechas se conservan y se les agrega
+el día relativo al día 0 (ingreso): "24/06/2023 [Día 4]". La fecha de nacimiento se cambia por la edad.
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 # Subir cuando cambia lo que se borra: los pacientes ya ingresados se vuelven a anonimizar solos.
-VERSION_ANONIMIZACION = 3
+VERSION_ANONIMIZACION = 4
 
 MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
          "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
@@ -277,8 +277,8 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         if ident.nacimiento and f == ident.nacimiento:
             return f"[edad {_edad(f, ref)} años]" if ref else "[FECHA NACIMIENTO]"
         if ref is None:
-            return "[FECHA]"
-        return f"[Día {(f - ref).days}]"
+            return original
+        return f"{original} [Día {(f - ref).days}]"
 
     p_nacimiento = _patron_etiquetas(cfg.etiquetas_nacimiento)
     p_borrar = _patron_etiquetas(cfg.etiquetas_borrar_valor + cfg.etiquetas_familiares)
@@ -292,7 +292,7 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         if not (1 <= d <= 31 and 1 <= mth <= 12):
             return original
         if ref is None:
-            return "[FECHA]"
+            return original
         f = _anio_mas_cercano(d, mth, ref)
         return dia(f, original) if f else original
 
@@ -336,7 +336,7 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         # 4) red de seguridad: documentos con país o letras y cualquier número largo que haya quedado
         t = _DOC_CON_PAIS.sub(lambda m: m.group(0)[:m.start(1) - m.start(0)] + "[DOCUMENTO]", t)
         t = _DOC_LETRAS.sub("[DOCUMENTO]", t)
-        t = _NUMERO_LARGO.sub("[NUMERO]", t)
+        t = _NUMERO_LARGO.sub(lambda m: m.group(0) if _es_fecha(m.group(0)) else "[NUMERO]", t)
         # 5) barrido final: lo que la verificación encontraría se tapa acá, así la historia se puede usar igual
         t, n = _barrer(t, ident)
         tapados += n
@@ -352,6 +352,11 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
 
     restos, detalle = verificar(salida, ident, p_nombre)
     return Resultado(salida, ident, restos, detalle, tapados)
+
+
+def _es_fecha(s: str) -> bool:
+    m = _FECHA_NUM.fullmatch(s) or _FECHA_ISO.fullmatch(s)
+    return bool(m and _parse_fecha(m, "num" if m.re is _FECHA_NUM else "iso"))
 
 
 def _dia_mes(m: re.Match) -> tuple[int, int]:
@@ -395,13 +400,7 @@ def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None 
         for d in ident.documentos | ident.historias:
             if d in solo_dig:
                 detalle.append(f"número identificador en página {i}")
-        if (_CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t) or _NUMERO_LARGO.search(t)
-                or _DOC_LETRAS.search(t)):
+        if (_CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t) or _DOC_LETRAS.search(t)
+                or any(not _es_fecha(m.group(0)) for m in _NUMERO_LARGO.finditer(t))):
             detalle.append(f"patrón de documento/contacto en página {i}")
-        # solo cuenta si es una fecha válida ("0.8/12" o "7.2/35" son valores clínicos, no fechas)
-        if (any(_parse_fecha(m, "num") for m in _FECHA_NUM.finditer(t))
-                or any(_parse_fecha(m, "iso") for m in _FECHA_ISO.finditer(t))
-                or any(_parse_fecha(m, "txt") for m in _FECHA_TXT.finditer(t))
-                or any(1 <= _dia_mes(m)[0] <= 31 and 1 <= _dia_mes(m)[1] <= 12 for m in _FECHA_CORTA.finditer(t))):
-            detalle.append(f"fecha sin convertir en página {i}")
     return len(detalle), detalle

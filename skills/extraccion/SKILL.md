@@ -60,7 +60,8 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 - **Laboratorio ausente:** si un componente no figura en ninguna página (buscalo antes con `buscar_texto`,
   con y sin abreviaturas: "plaq", "PLT", "bili", "BT", "crea", "Hto"), es `no_consta`.
 - **Unidades:** convertí a la unidad del diccionario (ej. plaquetas en x10^3/µL: 150.000 → 150) y anotalo en `nota`.
-- **Fechas:** el texto trae "[Día n]". Los días entre eventos salen de restar esos números.
+- **Fechas:** el texto trae la fecha real con el día relativo al lado ("24/06/2023 [Día n]"). Los días entre
+  eventos salen de restar esos números; si una variable pide fecha, usá la real.
 - **Complicaciones:** separá las del procedimiento, las de UCI posteriores y las tardías (ORL).
 - **Siglas:** solo siglas médicas establecidas; nada inventado.
 - **Privacidad:** si ves un dato personal **del paciente o de sus familiares** que quedó sin anonimizar

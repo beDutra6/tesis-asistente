@@ -11,7 +11,7 @@ reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
   - En complicaciones, "no" solo si la historia dice explícitamente que no ocurrió. La ausencia de registro es "no_consta".
   - Cada valor se guarda con la página de origen.
-  - Fechas como días relativos (día 0 = ingreso a UCI).
+  - Fechas reales; los días entre eventos se calculan con el día relativo (día 0 = ingreso a UCI).
   - APACHE II, SOFA, PaFi e IMC los calcula el programa a partir de sus componentes.
   - Identificador de paciente de 3 dígitos (001–063); en texto se escribe "Paciente 001".
   - No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, APACHE II, PaFi, PEEP, FiO2, INR, IMC, HTA, EPOC, PAM, FC, FR).

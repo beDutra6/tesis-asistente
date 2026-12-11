@@ -18,8 +18,8 @@ Llamá a `estado_inicial`. Si la herramienta no existe o no responde, seguí "Si
 ## 2. Preparar todo (solo la primera vez)
 1. Contale en dos o tres frases qué hace el asistente:
    - Lee las historias clínicas que descargó de Geo Salud y saca los datos de la monografía, un paciente a la vez.
-   - Antes de que yo lea nada, el programa borra en su computadora nombres, cédulas, teléfonos, direcciones y
-     fechas exactas. Yo solo veo "Paciente 001", "Paciente 002"… Los originales nunca salen de su computadora.
+   - Antes de que yo lea nada, el programa borra en su computadora nombres, cédulas y otros documentos, teléfonos y
+     direcciones. Yo solo veo "Paciente 001", "Paciente 002"… Los originales nunca salen de su computadora.
 2. Llamá a `abrir_carpeta_historias`. Se abre una carpeta en su pantalla.
    Si la herramienta no pudo abrirla, pedile ayuda a quien le instaló el asistente; no le dictes la ruta.
 

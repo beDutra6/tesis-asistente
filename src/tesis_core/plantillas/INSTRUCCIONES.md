@@ -20,7 +20,7 @@ retrospectivo (agosto 2021 – mayo 2026). Objetivo: describir complicaciones pr
 2. En complicaciones, `no` solo si la historia dice explícitamente que no ocurrió. Sin registro = `no_consta`.
 3. Todo dato lleva la página de origen. Al citar en la monografía: "Paciente 001, p. 34".
 4. Pacientes: "Paciente 001". Nunca intentar reidentificar a un paciente.
-5. Fechas: aparecen como "[Día n]", días desde el ingreso (día 0).
+5. Fechas: aparecen reales con el día desde el ingreso al lado ("24/06/2023 [Día n]", día 0 = ingreso).
 6. No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, APACHE II, PaFi,
    PEEP, FiO2, INR, IMC, HTA, EPOC). Lo demás, escrito completo.
 7. APACHE II, SOFA, PaFi e IMC los calcula el programa. Si falta un componente queda "incompleto": no estimarlo.
