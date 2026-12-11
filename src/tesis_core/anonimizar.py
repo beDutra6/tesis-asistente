@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 # Subir cuando cambia lo que se borra: los pacientes ya ingresados se vuelven a anonimizar solos.
-VERSION_ANONIMIZACION = 2
+VERSION_ANONIMIZACION = 3
 
 MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
          "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
@@ -26,6 +26,22 @@ _FECHA_TXT = re.compile(r"\b(\d{1,2})\s+de\s+(" + "|".join(MESES) + r")\s+(?:de|
 _CEDULA = re.compile(r"\b\d\.?\d{3}\.?\d{3}\s?[-‐–]\s?\d\b")
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
 _CELULAR = re.compile(r"\b09\d[\s-]?\d{3}[\s-]?\d{3}\b")
+# Fechas sin año ("el 24/6", "del 3/07", "el 24 de junio"). Sin contexto, "12/8" puede ser una presión arterial:
+# se toman como fecha si van después de una palabra de fecha o si el día o el mes van con cero ("24/06").
+_FECHA_CORTA = re.compile(
+    r"(?:(?P<pre>\b(?:el|del|al|desde|hasta|d[ií]a|fecha|entre|y|e)[ \t]+)(?P<d1>\d{1,2})/(?P<m1>\d{1,2})"
+    r"|(?<![\d/.,])(?P<d2>\d{1,2})/(?P<m2>0\d)|(?<![\d/.,])(?P<d3>0\d)/(?P<m3>\d{1,2}))(?![\d/])", re.I)
+_FECHA_TXT_CORTA = re.compile(r"\b(\d{1,2})\s+de\s+(" + "|".join(MESES) + r")\b(?!\s+(?:de|del)\s+\d{4})", re.I)
+# Red de seguridad: números largos (7 o más dígitos, con o sin puntos/guiones) nunca son datos clínicos;
+# documentos, teléfonos, números de historia o de afiliado.
+_NUMERO_LARGO = re.compile(r"(?<![\d\w])\d(?:[.\-‐–]?\d){6,}(?![\d\w])")
+# Documentos extranjeros o pasaportes: país o tipo de documento seguido de un número ("BRASI 123456789",
+# "DNI 30.123.456", "Pasaporte FX123456"), y códigos de letras + 6 o más dígitos.
+_PAISES = (r"BRASI\w*|BRA|BR|ARGEN\w*|ARG|AR|PARAG\w*|PRY|PY|URUG\w*|URY|UY|CHIL\w*|CHL|PERU|PER|BOLIV\w*|BOL|"
+           r"VENEZ\w*|VEN|COLOM\w*|COL|CUBA|CUB|ECUAD\w*|ECU|MEXIC\w*|MEX|ESPA\w*|ESP|EXTRAN\w*|EXT|"
+           r"PASAP\w*|PASSAP\w*|DNI|RG|CPF|RUT|RUN|CIC|CEDULA|DOC\w*")
+_DOC_CON_PAIS = re.compile(r"(?<![\w])(?:" + _PAISES + r")\.?[ \t:#ºNnro°.\-]*([A-Z]{0,3}\d(?:[.\-‐–]?[\dA-Z]){4,})(?![\w])", re.I)
+_DOC_LETRAS = re.compile(r"(?<![\w])[A-Z]{1,3}\d{6,10}(?![\w])")
 
 
 def sin_tildes(s: str) -> str:
@@ -92,6 +108,7 @@ class Resultado:
     identidad: Identidad
     restos: int                 # identificadores que siguen apareciendo después de anonimizar
     detalle_restos: list[str]   # tipo + página, SIN el dato
+    tapados: int = 0            # datos que tapó el barrido final (se avisa, pero la historia se puede usar)
 
     @property
     def estado(self) -> str:
@@ -147,6 +164,10 @@ def detectar(texto: str, cfg: Config) -> Identidad:
             if tokens and not ident.nombre_completo:
                 ident.nombre_completo = " ".join(tokens)
             ident.nombres.update(t.lower() for t in tokens)
+            # el resto de esa línea del encabezado ("Edad: 70 Sexo: F CI: BRASI 123456789"): todo número de 5 o
+            # más dígitos es un documento, sea cual sea su etiqueta o formato
+            linea = plano[m.end(1):].split("\n")[0]
+            _numeros_de(re.sub(r"(?i)\bedad[ \t]*:[ \t]*\d+", "", linea), ident)
 
     # Los nombres de los profesionales (firmas) NO se borran: la monografía los incluye.
 
@@ -157,9 +178,10 @@ def detectar(texto: str, cfg: Config) -> Identidad:
         ident.nombres.update(t.lower() for t in tokens)
 
     for m in _patron_etiquetas(cfg.etiquetas_documento).finditer(plano):
-        digitos = re.sub(r"\D", "", m.group(2).split()[0] if m.group(2).split() else "")
-        if 6 <= len(digitos) <= 9:
-            ident.documentos.add(digitos)
+        # todos los números del campo (no solo el primero: "CI: BRASI 123456789")
+        _numeros_de(m.group(2) + plano[m.end(2):m.end(2) + 40].split("\n")[0], ident)
+    for m in _DOC_CON_PAIS.finditer(plano):
+        _numeros_de(m.group(1), ident)
     for m in _CEDULA.finditer(plano):
         ident.documentos.add(re.sub(r"\D", "", m.group(0)))
 
@@ -188,6 +210,27 @@ def detectar(texto: str, cfg: Config) -> Identidad:
     for n in cfg.nombres_extra:
         ident.nombres.update(t.lower() for t in re.findall(r"[A-Za-zÑñ']+", sin_tildes(n)) if len(t) >= 3)
     return ident
+
+
+def _numeros_de(texto: str, ident: Identidad) -> None:
+    """Agrega como documento cada número de 5 o más dígitos (puede llevar letras, puntos o guiones)."""
+    for tok in re.findall(r"[A-Za-z]{0,3}\d[\d.\-‐–A-Za-z]*", texto):
+        digitos = re.sub(r"\D", "", tok)
+        if _FECHA_NUM.fullmatch(tok) or _FECHA_ISO.fullmatch(tok):
+            continue
+        if 5 <= len(digitos) <= 12:
+            ident.documentos.add(digitos)
+
+
+def _anio_mas_cercano(d: int, mth: int, ref: date) -> date | None:
+    """Fecha sin año: el año que la deja más cerca de la fecha de referencia."""
+    mejores = []
+    for y in (ref.year - 1, ref.year, ref.year + 1):
+        try:
+            mejores.append(date(y, mth, d))
+        except ValueError:
+            pass
+    return min(mejores, key=lambda f: abs((f - ref).days)) if mejores else None
 
 
 def _regex_digitos(d: str) -> re.Pattern:
@@ -245,7 +288,16 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
     r_docs = [_regex_digitos(d) for d in ident.documentos]
     r_hist = [_regex_digitos(h) for h in ident.historias]
 
+    def corta(d: int, mth: int, original: str) -> str:
+        if not (1 <= d <= 31 and 1 <= mth <= 12):
+            return original
+        if ref is None:
+            return "[FECHA]"
+        f = _anio_mas_cercano(d, mth, ref)
+        return dia(f, original) if f else original
+
     salida = []
+    tapados = 0
     for texto in paginas:
         t = unicodedata.normalize("NFC", texto)
         # 1) campos con etiqueta (se ubica sobre la versión sin tildes, que tiene el mismo largo en NFC)
@@ -279,6 +331,15 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         t = _FECHA_TXT.sub(lambda m: dia(_parse_fecha(m, "txt"), m.group(0)), t)
         t = _FECHA_ISO.sub(lambda m: dia(_parse_fecha(m, "iso"), m.group(0)), t)
         t = _FECHA_NUM.sub(lambda m: dia(_parse_fecha(m, "num"), m.group(0)), t)
+        t = _FECHA_TXT_CORTA.sub(lambda m: corta(int(m.group(1)), MESES[m.group(2).lower()], m.group(0)), t)
+        t = _FECHA_CORTA.sub(lambda m: (m.group("pre") or "") + corta(*_dia_mes(m), m.group(0)[len(m.group("pre") or ""):]), t)
+        # 4) red de seguridad: documentos con país o letras y cualquier número largo que haya quedado
+        t = _DOC_CON_PAIS.sub(lambda m: m.group(0)[:m.start(1) - m.start(0)] + "[DOCUMENTO]", t)
+        t = _DOC_LETRAS.sub("[DOCUMENTO]", t)
+        t = _NUMERO_LARGO.sub("[NUMERO]", t)
+        # 5) barrido final: lo que la verificación encontraría se tapa acá, así la historia se puede usar igual
+        t, n = _barrer(t, ident)
+        tapados += n
         salida.append(t)
 
     if salida and ref:
@@ -290,7 +351,32 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         salida[0] = aviso + "\n" + salida[0]
 
     restos, detalle = verificar(salida, ident, p_nombre)
-    return Resultado(salida, ident, restos, detalle)
+    return Resultado(salida, ident, restos, detalle, tapados)
+
+
+def _dia_mes(m: re.Match) -> tuple[int, int]:
+    for k in "123":
+        if m.group("d" + k):
+            return int(m.group("d" + k)), int(m.group("m" + k))
+    return 0, 0
+
+
+def _barrer(t: str, ident: Identidad) -> tuple[str, int]:
+    """Tapa nombres o números del paciente que hayan quedado con alguna forma rara (espacios, tildes, cortes)."""
+    n = 0
+    plano = sin_tildes(t).lower()
+    if len(plano) == len(t):  # mismas posiciones en las dos versiones
+        tramos = []
+        for tok in ident.nombres:
+            tramos += [m.span() for m in re.finditer(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano)]
+        for ini, fin in sorted(set(tramos), reverse=True):
+            t = t[:ini] + "[PACIENTE]" + t[fin:]
+            n += 1
+    for d in ident.documentos | ident.historias:
+        r = re.compile(r"(?<!\d)" + r"\D{0,2}".join(d) + r"(?!\d)")
+        t, k = r.subn("[DOCUMENTO]", t)
+        n += k
+    return t, n
 
 
 def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None = None) -> tuple[int, list[str]]:
@@ -309,11 +395,13 @@ def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None 
         for d in ident.documentos | ident.historias:
             if d in solo_dig:
                 detalle.append(f"número identificador en página {i}")
-        if _CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t):
+        if (_CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t) or _NUMERO_LARGO.search(t)
+                or _DOC_LETRAS.search(t)):
             detalle.append(f"patrón de documento/contacto en página {i}")
         # solo cuenta si es una fecha válida ("0.8/12" o "7.2/35" son valores clínicos, no fechas)
         if (any(_parse_fecha(m, "num") for m in _FECHA_NUM.finditer(t))
                 or any(_parse_fecha(m, "iso") for m in _FECHA_ISO.finditer(t))
-                or any(_parse_fecha(m, "txt") for m in _FECHA_TXT.finditer(t))):
+                or any(_parse_fecha(m, "txt") for m in _FECHA_TXT.finditer(t))
+                or any(1 <= _dia_mes(m)[0] <= 31 and 1 <= _dia_mes(m)[1] <= 12 for m in _FECHA_CORTA.finditer(t))):
             detalle.append(f"fecha sin convertir en página {i}")
     return len(detalle), detalle

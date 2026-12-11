@@ -254,6 +254,8 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                     "anonimizacion": res.estado, "restos": res.restos,
                     "nombre_detectado": bool(res.identidad.nombres),
                     "dia0_detectado": res.identidad.referencia is not None}
+            if res.tapados:
+                item["datos_tapados_al_final"] = res.tapados
             if cambiaron and pid in ya:
                 item["aviso"] = "cambiaron los archivos: revisar las páginas citadas en variables ya cargadas"
             resumen.append(item)
