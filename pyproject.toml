@@ -1,6 +1,6 @@
 [project]
 name = "tesis-asistente"
-version = "0.4.8"
+version = "0.4.9"
 description = "Vault local para extraer variables de historias clínicas (anonimizadas) y consultarlas con cualquier IA."
 requires-python = ">=3.10"
 dependencies = [
@@ -8,6 +8,9 @@ dependencies = [
     "pyyaml>=6",
     "openpyxl>=3.1",
     "mcp>=2,<3",
+    # Mac con procesador Intel: cryptography 49+ ya no trae paquete listo (solo Apple Silicon) y compilarlo
+    # falla sin OpenSSL. La 48.x trae paquete universal2, que sirve para los dos.
+    "cryptography>=44,<49; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]
@@ -26,3 +29,11 @@ build-backend = "hatchling.build"
 packages = ["src/tesis_core"]
 [tool.pytest.ini_options]
 pythonpath = ["tests", "src"]
+
+[tool.uv]
+# el lock tiene que resolver también para Mac Intel (y no solo para la máquina donde se genera)
+required-environments = [
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'win32'",
+]

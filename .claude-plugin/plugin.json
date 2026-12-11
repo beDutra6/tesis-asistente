@@ -1,6 +1,6 @@
 {
   "name": "tesis-asistente",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "Asistente de monografía: extrae variables de historias clínicas anonimizadas en un Vault local y ayuda a analizarlas y redactar.",
   "author": { "name": "Bruno / DUTSOFT" }
 }
