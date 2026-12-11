@@ -15,7 +15,7 @@ sección, mostrala completa.
 ## Agregar o cambiar
 1. Preguntá solo lo que falte, de a una:
    - qué mide y cómo se define (va en la nota; ej. "peor valor de las primeras 24 h en UCI");
-   - tipo: número (unidad y rango razonable), sí/no, una opción de una lista, varias opciones, o texto;
+   - tipo: número (unidad y rango razonable), sí/no, una opción de una lista, varias opciones, fecha o texto;
    - en qué sección va (o una nueva).
    No inventes definiciones clínicas ni rangos.
 2. Mostrá en una línea cómo queda (nombre, tipo, opciones o unidad, nota) y pedí un sí.

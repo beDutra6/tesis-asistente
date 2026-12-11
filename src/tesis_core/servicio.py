@@ -426,6 +426,18 @@ def exportar(r: Rutas) -> list[str]:
             return ", ".join(v)
         return v
 
+    from datetime import date
+    fechas = {v.clave for v in variables if v.tipo == "fecha"}
+
+    def celda(var, x):
+        val = plano(x)
+        if var.clave in fechas and isinstance(val, str) and val != "no_consta":
+            try:
+                return date.fromisoformat(val)  # en Excel queda como fecha real
+            except ValueError:
+                pass
+        return val
+
     wb = Workbook()
     hoja = wb.active
     hoja.title = "datos"
@@ -433,7 +445,7 @@ def exportar(r: Rutas) -> list[str]:
     origen = wb.create_sheet("origen_pagina")
     origen.append(["paciente"] + [v.clave for v in variables])
     for p in ps:
-        hoja.append([f"Paciente {p}"] + [plano(todos[p].get((v.bloque, v.nombre))) for v in variables])
+        hoja.append([f"Paciente {p}"] + [celda(v, todos[p].get((v.bloque, v.nombre))) for v in variables])
         origen.append([f"Paciente {p}"] + [(todos[p].get((v.bloque, v.nombre)) or {}).get("pagina")
                                            for v in variables])
     dic = wb.create_sheet("diccionario")

@@ -2,10 +2,11 @@
 # Estudio observacional, descriptivo, retrospectivo. Serie de 63 casos. UCI, agosto 2021 – mayo 2026.
 #
 # Tipos: entero, decimal, texto, categoria (un valor de "valores"), lista (varios de "valores"),
-#        estado (si / no / no_consta), calculado (lo calcula el programa, no se carga a mano).
+#        estado (si / no / no_consta), calculado (lo calcula el programa, no se carga a mano),
+#        fecha (fecha real; se guarda como AAAA-MM-DD). Al lado de cada conteo de días va la fecha del evento.
 # Cualquier variable acepta el valor "no_consta".
 
-version: 2
+version: 3
 
 reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
@@ -30,6 +31,7 @@ bloques:
       categoria_diagnostico: {tipo: categoria, valores: [neurocritico, respiratorio, trauma, sepsis, cardiovascular, postoperatorio, otro]}
       comorbilidades: {tipo: lista, valores: [hta, diabetes, epoc, cardiopatia, insuficiencia_renal_cronica, hepatopatia, inmunosupresion, obesidad, ninguna, otra]}
       comorbilidades_detalle: {tipo: texto}
+      fecha_ingreso_uci: {tipo: fecha, nota: "día 0"}
 
   - id: apache_ii
     titulo: Componentes de APACHE II (peores valores de las primeras 24 h en UCI)
@@ -76,8 +78,10 @@ bloques:
   - id: pre_tqt
     titulo: Situación previa a la traqueostomía
     variables:
+      fecha_iot: {tipo: fecha}
       dias_iot_hasta_tqt: {tipo: entero, unidad: días, rango: [0, 120]}
       dias_vm_hasta_tqt: {tipo: entero, unidad: días, rango: [0, 120]}
+      fecha_tqt: {tipo: fecha}
       dia_tqt: {tipo: entero, unidad: "días desde ingreso a UCI", rango: [0, 200]}
       anio_tqt: {tipo: entero, rango: [2021, 2026]}
       indicacion_tqt: {tipo: categoria, valores: [vm_prolongada, deficit_neurologico, proteccion_via_aerea, manejo_secreciones, destete_dificil, otra]}
@@ -150,8 +154,10 @@ bloques:
     titulo: Evolución y desenlace
     variables:
       dias_vm_total: {tipo: entero, unidad: días, rango: [0, 400]}
+      fecha_egreso_uci: {tipo: fecha}
       dias_estadia_uci: {tipo: entero, unidad: días, rango: [0, 400]}
       decanulado_en_uci: {tipo: estado}
+      fecha_decanulacion: {tipo: fecha}
       dias_tqt_a_decanulacion: {tipo: entero, rango: [0, 400]}
       egreso_uci: {tipo: categoria, valores: [vivo, fallecido]}
       muerte_relacionada_tqt: {tipo: estado}

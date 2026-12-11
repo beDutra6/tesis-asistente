@@ -171,7 +171,7 @@ def agregar_variable(bloque: str, nombre: str, tipo: str, opciones: list[str] | 
                      unidad: str | None = None, rango: list[float] | None = None, nota: str | None = None,
                      titulo_bloque: str | None = None) -> str:
     """Agrega una variable al diccionario del médico (solo con su confirmación explícita).
-    tipo: entero | decimal | texto | estado (si/no) | categoria (una opción) | lista (varias opciones).
+    tipo: entero | decimal | texto | estado (si/no) | categoria (una opción) | lista (varias opciones) | fecha (fecha real).
     bloque: id de una sección existente, o uno nuevo con titulo_bloque. nota: cómo se define o dónde buscarla.
     Devuelve en cuántos pacientes ya cargados falta completarla."""
     from . import variables as v

@@ -193,6 +193,7 @@ function texto(v) {
   if (v === "si") return "Sí";
   if (v === "no") return "No";
   if (typeof v === "number") return v.toLocaleString("es");
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v.slice(8) + "/" + v.slice(5, 7) + "/" + v.slice(0, 4);
   return /^[a-z0-9_]+$/.test(String(v)) ? etiqueta(String(v)) : String(v);  // categorías: "vm_prolongada" -> "VM prolongada"
 }
 function vista(v, extra) {
@@ -291,7 +292,8 @@ function filas() {
     const x = valorOrden(c, a), y = valorOrden(c, b);
     if (x == null && y == null) return a.id.localeCompare(b.id);
     if (x == null) return 1; if (y == null) return -1;   // sin dato siempre al final
-    const cmp = typeof x === "number" && typeof y === "number" ? x - y : norm(texto(x)).localeCompare(norm(texto(y)), "es", {numeric: true});
+    const iso = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+    const cmp = typeof x === "number" && typeof y === "number" ? x - y : iso(x) && iso(y) ? x.localeCompare(y) : norm(texto(x)).localeCompare(norm(texto(y)), "es", {numeric: true});
     return cmp * dir || a.id.localeCompare(b.id);
   });
   return r;
@@ -410,8 +412,8 @@ function filaEditor(p, v, x) {
     leer = () => sinDato.checked ? NC : (() => { const l = cajas.map(c => c.firstChild).filter(c => c.checked).map(c => c.value);
       return l.length ? l : null; })();
   } else {
-    const num = v.tipo === "entero" || v.tipo === "decimal";
-    const campo = el(num ? "input" : "textarea", {"data-foco": true, type: num ? "text" : null, inputmode: num ? "decimal" : null,
+    const num = v.tipo === "entero" || v.tipo === "decimal", fecha = v.tipo === "fecha";
+    const campo = el(num || fecha ? "input" : "textarea", {"data-foco": true, type: fecha ? "date" : num ? "text" : null, inputmode: num ? "decimal" : null,
       rows: num ? null : 2, placeholder: num && v.rango ? "entre " + v.rango[0] + " y " + v.rango[1] + (v.unidad ? " " + v.unidad : "") : ""});
     campo.value = valor == null || valor === NC ? "" : String(valor);
     sinDato.addEventListener("change", () => { campo.disabled = sinDato.checked; });

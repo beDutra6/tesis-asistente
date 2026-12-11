@@ -155,3 +155,39 @@ def test_completos_con_variables_sin_cargar(r):
     assert "001" in faltan and "apache_ii.apache_ii_registrado" in faltan["001"]
     assert "apache_ii.apache_ii" not in faltan["001"]  # los calculados no cuentan
     assert "generales.edad" not in faltan["001"]
+
+
+def test_variables_de_fecha(tmp_path):
+    import yaml
+    from datetime import date
+    from importlib import resources
+    from openpyxl import load_workbook
+    from tesis_core import db, diccionario, servicio
+    from tesis_core.vault import inicializar, rutas
+
+    r = rutas(tmp_path / "V", tmp_path / "P")
+    inicializar(r)
+    # un Vault con el diccionario de antes recibe las fechas nuevas sin tocar lo suyo
+    viejo = yaml.safe_load(r.diccionario.read_text(encoding="utf-8"))
+    viejo["version"] = 2
+    for b in viejo["bloques"]:
+        b["variables"] = {k: v for k, v in b["variables"].items() if not k.startswith("fecha_")}
+    r.diccionario.write_text(yaml.safe_dump(viejo, allow_unicode=True), encoding="utf-8")
+    d = diccionario.cargar(r.diccionario)
+    v = d.por_clave["pre_tqt.fecha_tqt"]
+    assert v.tipo == "fecha" and "generales.fecha_ingreso_uci" in d.por_clave
+    for entrada in ["24/06/2023", "24-6-23", "2023-06-24", "24.06.2023"]:
+        assert diccionario.validar(v, entrada) == "2023-06-24"
+    assert diccionario.validar(v, "no consta") == "no_consta"
+    for malo in ["31/02/2023", "ayer", "24/06/1890"]:
+        with pytest.raises(ValueError):
+            diccionario.validar(v, malo)
+    # en Excel sale como fecha real
+    con = db.conectar(r)
+    con.execute("INSERT INTO pacientes (id, paginas, anonimizacion, ingresado) VALUES ('001', 1, 'ok', '2023-01-01')")
+    con.commit(); con.close()
+    assert not servicio.guardar(r, "001", {"pre_tqt.fecha_tqt": {"valor": "24/06/2023", "pagina": "3"}}).get("errores")
+    xlsx = [p for p in servicio.exportar(r) if str(p).endswith(".xlsx")][0]
+    hoja = load_workbook(xlsx)["datos"]
+    col = [c.value for c in hoja[1]].index("pre_tqt.fecha_tqt")
+    assert hoja.cell(2, col + 1).value.date() == date(2023, 6, 24)

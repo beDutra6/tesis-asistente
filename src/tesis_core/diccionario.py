@@ -1,14 +1,16 @@
 """Carga del diccionario de variables y validación de los valores que guarda la IA."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
 
 NO_CONSTA = "no_consta"
 ESTADOS = ("si", "no", NO_CONSTA)
-TIPOS = {"entero", "decimal", "texto", "categoria", "lista", "estado", "calculado"}
+TIPOS = {"entero", "decimal", "texto", "categoria", "lista", "estado", "calculado", "fecha"}
 
 
 @dataclass
@@ -96,6 +98,9 @@ def validar(v: Variable, valor):
                              "Revisá la unidad o anotá la duda en 'nota'.")
         return num
 
+    if v.tipo == "fecha":
+        return _fecha(v, valor)
+
     if v.tipo == "estado":
         s = str(valor).strip().lower()
         s = {"sí": "si", "yes": "si", "true": "si", "false": "no"}.get(s, s)
@@ -117,3 +122,25 @@ def validar(v: Variable, valor):
         return items
 
     return str(valor).strip()  # texto
+
+
+def _fecha(v: Variable, valor) -> str:
+    """Fecha real: acepta 24/06/2023, 24-6-23 o 2023-06-24 y la guarda como AAAA-MM-DD (así ordena y filtra bien)."""
+    s = str(valor).strip()
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", s)
+    if m:
+        y, mth, d = (int(x) for x in m.groups())
+    else:
+        m = re.fullmatch(r"(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4}|\d{2})", s)
+        if not m:
+            raise ValueError(f"{v.clave}: '{valor}' no es una fecha. Usá día/mes/año, por ejemplo 24/06/2023.")
+        d, mth, y = (int(x) for x in m.groups())
+        if y < 100:
+            y += 2000
+    try:
+        f = date(y, mth, d)
+    except ValueError:
+        raise ValueError(f"{v.clave}: '{valor}' no es una fecha válida.") from None
+    if not 2000 <= f.year <= 2100:
+        raise ValueError(f"{v.clave}: el año {f.year} no parece correcto.")
+    return f.isoformat()
