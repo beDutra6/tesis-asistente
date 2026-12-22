@@ -86,6 +86,7 @@ copie filas: tiene nombres y cédulas.
 - **SOFA:** peores valores de las 24 h previas a la TQT.
 - **SOFA 2:** usa los componentes de SOFA, que no se cargan dos veces, más los del bloque `sofa_2`. Si estaba sedado,
   buscá el último Glasgow antes de la sedación. Los umbrales son otros: no traduzcas un puntaje al otro.
+  Si el médico quiere calcular SOFA, SOFA 2 o SAPS 3 de otra forma → skill `puntajes`.
 - **SAPS 3:** al ingreso a UCI, con los valores de la hora anterior o posterior (no los de 24 h de APACHE II). Los
   motivos de ingreso y las comorbilidades se suman: cargá todos los que correspondan. Sin edad, tipo de ingreso,
   situación quirúrgica o motivo queda "incompleto". Los valores de la planilla son del día del ingreso: si la

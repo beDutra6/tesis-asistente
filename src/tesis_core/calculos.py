@@ -356,10 +356,12 @@ def saps_3(c: dict, edad) -> dict:
     vm = c.get("ventilacion_mecanica")
     if vm is None:
         normales.append("ventilacion_mecanica / oxigenacion")
-    elif vm == "si":
-        suma("pao2_fio2", c.get("pao2_fio2"), bajo([(100, 11), (float("inf"), 7)]))
     else:
-        suma("pao2", c.get("pao2"), bajo([(60, 5)]))
+        k, cortes = ("pao2_fio2", [(100, 11), (float("inf"), 7)]) if vm == "si" else ("pao2", [(60, 5)])
+        if c.get(k) is None:
+            normales.append(k)
+        else:
+            det["oxigenacion"] = bajo(cortes)(c[k])
     return {"valor": "incompleto" if faltan else sum(det.values()), "faltan": faltan,
             "contados_como_normales": normales, "detalle": det}
 

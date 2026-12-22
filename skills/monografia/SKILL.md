@@ -24,6 +24,9 @@ description: Analizar los datos y redactar la monografía siguiendo la guía y l
   seguimiento registrado, no el total; separá confirmados, sospechados y sin seguimiento.
 - SAPS 3 y SOFA 2: citá Moreno 2005 y Ranzani 2025, aclará cuántos pacientes tienen SAPS 3 completo y qué se contó como
   normal, y no mezcles SOFA con SOFA 2 en un mismo análisis.
+- El puntaje principal es SOFA (decisión del médico). SOFA 2 se calcula también y se informa aparte, como complemento.
+  Antes de escribir Métodos mirá `ver_calculo_puntajes`: si el médico cambió la cuenta, llamalo "modificado" (SOFA modificado) y
+  describí el cambio.
 - Si APACHE II está incompleto, informá con cuántos pacientes se calculó. En SOFA, lo que faltaba se contó como normal
   (figura en "contados como normales"): decilo en métodos y en cuántos pacientes pasó; si se usa el puntaje anotado
   por el equipo, decí cuántos son calculados y cuántos registrados.

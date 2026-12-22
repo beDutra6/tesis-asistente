@@ -91,6 +91,9 @@ def datos_visor(r: Rutas) -> dict:
             if x and isinstance(x["valor"], dict) and x["valor"].get("contados_como_normales"):
                 item["nota"] = ("Contados como normales (sin dato): "
                                 + ", ".join(x["valor"]["contados_como_normales"]))
+            if x and isinstance(x["valor"], dict) and x["valor"].get("criterio_del_medico"):
+                item["nota"] = " · ".join(t for t in (
+                    "Con el criterio del médico (" + x["valor"]["criterio_del_medico"] + ")", item["nota"]) if t)
             detalle[v.clave] = item
         for n, x in tqts.get(p["id"], {}).items():
             for ex, valor in x.items():

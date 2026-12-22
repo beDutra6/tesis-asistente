@@ -8,7 +8,7 @@ import json
 import re
 import sqlite3
 
-from . import calculos, db
+from . import calculos, criterios, db
 from .anonimizar import sin_tildes
 from .diccionario import NO_CONSTA, cargar, validar
 from .vault import Rutas
@@ -268,6 +268,10 @@ def tabla(r: Rutas, pacientes: list[str] | str | None, variables: list[str] | st
            "|---|" + "---|" * len(vs)]
     for p in ids:
         out.append(f"| {p} | " + " | ".join(celda(vals[p].get((v.bloque, v.nombre))) for v in vs) + " |")
+    crit = criterios.leer(r)
+    for k, titulo_puntaje in criterios.PUNTAJES.items():
+        if crit.get(k) and any(v.clave == f"{k}.{k}" for v in vs):
+            out.append(f"\n{titulo_puntaje} con el criterio del médico ({criterios._resumen(crit[k])}).")
     if no:
         out.append(f"\nNo encontradas: {', '.join(no)}")
     return "\n".join(out)
@@ -338,6 +342,7 @@ def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
 
 def calcular(r: Rutas, pid: str | None = None) -> list[dict]:
     d = cargar(r.diccionario)
+    crit = criterios.leer(r)
     con = db.conectar(r)
     try:
         ids = [norm_id(pid)] if pid else [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
@@ -351,14 +356,15 @@ def calcular(r: Rutas, pid: str | None = None) -> list[dict]:
             if "apache_ii.apache_ii" in d.por_clave:
                 calc[("apache_ii", "apache_ii")] = calculos.apache_ii(bloque("apache_ii"), gen.get("edad"))
             if "sofa.sofa" in d.por_clave:
-                calc[("sofa", "sofa")] = calculos.sofa(bloque("sofa"))
+                calc[("sofa", "sofa")] = criterios.calcular("sofa", criterios.valores(vals), crit.get("sofa"), d)
             if "sofa_2.sofa_2" in d.por_clave:
-                calc[("sofa_2", "sofa_2")] = calculos.sofa_2(bloque("sofa"), bloque("sofa_2"), gen.get("peso"))
+                calc[("sofa_2", "sofa_2")] = criterios.calcular("sofa_2", criterios.valores(vals), crit.get("sofa_2"), d)
             if "saps_3.saps_3" in d.por_clave:
-                saps = calc[("saps_3", "saps_3")] = calculos.saps_3(bloque("saps_3"), gen.get("edad"))
+                saps = calc[("saps_3", "saps_3")] = criterios.calcular("saps_3", criterios.valores(vals), crit.get("saps_3"), d)
                 for var, region in (("saps_3_mortalidad", "global"), ("saps_3_mortalidad_sudamerica", "sudamerica")):
                     if f"saps_3.{var}" in d.por_clave:
-                        calc[("saps_3", var)] = calculos.saps_3_mortalidad(saps["valor"], region)
+                        calc[("saps_3", var)] = (None if criterios.cambia_los_puntos(crit.get("saps_3"))
+                                                 else calculos.saps_3_mortalidad(saps["valor"], region))
             pre = bloque("pre_tqt")
             if "pre_tqt.pafi" in d.por_clave:
                 calc[("pre_tqt", "pafi")] = calculos.pafi(pre.get("pao2"), pre.get("fio2"))

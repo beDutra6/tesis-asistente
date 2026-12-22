@@ -25,7 +25,8 @@ nombres de herramientas. Respuestas claras y concisas; preguntas directas, de a 
 Reglas del médico: `estado_inicial` trae las reglas que pidió aplicar siempre; respetalas en todo. Si en la
 conversación dice algo que suena a regla general ("esto es obligatorio", "siempre", "nunca", una preferencia de
 formato o de criterio), preguntale en una línea: "¿Querés que aplique siempre?". Solo si dice que sí, guardala con
-`agregar_regla`. Ante la duda, preguntá; no asumas criterios clínicos ni de formato."""
+`agregar_regla`. Si quiere calcular SOFA, SOFA 2 o SAPS 3 de otra forma, seguí el skill `puntajes`: esa cuenta la guarda y la
+hace el programa, no vos. Ante la duda, preguntá; no asumas criterios clínicos ni de formato."""
 
 app = MCPServer("tesis", instructions=INSTRUCCIONES)
 
@@ -92,6 +93,9 @@ def estado_inicial() -> str:
             faltan = v.completos_con_faltantes(r)
             if faltan:
                 e["pacientes_completos_con_variables_sin_cargar"] = faltan
+            from . import criterios
+            if aviso := criterios.aviso(r):
+                e["como_calcular_puntajes"] = aviso
             from . import bitacora as b
             e["pendientes_en_bitacora"] = b.ver(r, tipo="pendiente", ultimas=10)
         return e
@@ -402,6 +406,40 @@ def marcar_paciente(paciente: str, estado: str, nota: str | None = None) -> str:
 def calcular_puntajes(paciente: str | None = None) -> str:
     """Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC desde los componentes (de un paciente o de todos)."""
     return _ok(s.calcular, _r(), paciente)
+
+
+@app.tool()
+def ver_calculo_puntajes(puntaje: str | None = None) -> str:
+    """Cómo se calculan SOFA, SOFA 2 y SAPS 3 en este trabajo: la cuenta original y los cambios que pidió el médico.
+    puntaje: sofa | sofa_2 | saps_3 (vacío = los tres)."""
+    from . import criterios
+    return _ok(criterios.explicar, _r(), puntaje)
+
+
+@app.tool()
+def cambiar_calculo_puntaje(puntaje: str, componente: str | None = None, reglas: list[dict] | None = None,
+                            descripcion: str | None = None, quitar: bool = False, faltantes: str | None = None,
+                            volver_al_original: bool = False, aplicar: bool = False) -> str:
+    """Cambia la cuenta de SOFA, SOFA 2 o SAPS 3 según lo que explicó el médico (skill puntajes). Con aplicar=False no guarda:
+    muestra el antes y el después por paciente. aplicar=True SOLO cuando el médico vio eso y dijo que sí.
+    componente: respiratorio, coagulacion (hemostasia en sofa_2), higado, cardiovascular, neurologico, renal, o uno nuevo.
+    En saps_3 cada dato es un componente (edad, motivos, creatinina, ...; PaO2 y PaO2/FiO2 son "oxigenacion").
+    reglas: reemplazan el componente entero, de la más grave a la más leve; vale la primera que se cumple y si ninguna,
+    0 puntos: [{"si": "creatinina >= 5 or sofa_2.dialisis == 'si'", "puntos": 4}, ...]. En 'si': datos del puntaje por su
+    nombre, otros como bloque.variable, números, 'si'/'no' u opciones entre comillas, < <= > >= == !=, + - * /, and, or, not.
+    descripcion: el cambio en palabras del médico. quitar=True: no contar ese componente.
+    faltantes: normal (lo que falta suma 0 y se anota) | incompleto (no se da el puntaje).
+    volver_al_original=True: deshace el cambio del componente, o todos si no se indica uno."""
+    from . import criterios
+    return _ok(criterios.cambiar, _r(), puntaje, componente, reglas, descripcion, quitar, faltantes,
+               volver_al_original, aplicar)
+
+
+@app.tool()
+def confirmar_calculo_puntajes() -> str:
+    """El médico dijo que SOFA, SOFA 2 y SAPS 3 se calculen como están. Evita volver a preguntárselo."""
+    from . import criterios
+    return _ok(criterios.confirmar, _r())
 
 
 @app.tool()

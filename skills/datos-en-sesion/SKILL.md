@@ -18,6 +18,7 @@ El médico sabe leer datos clínicos. No expliques lo que muestra la tabla.
    pantalla de pacientes (skill `visor-pacientes`).
 
 ## Formato
+- Si pide "SOFA" sin aclarar, es el SOFA original. Si pide los dos, SOFA y SOFA 2 van en columnas separadas.
 - Tablas markdown. Una fila por paciente, encabezados cortos con la unidad: `APACHE II`, `IOT→TQT (d)`.
 - "Paciente 001" se puede abreviar a `001` dentro de la tabla.
 - Sí / No / s/d (no consta en la historia) / — (todavía no cargado). Sin decimales de más.

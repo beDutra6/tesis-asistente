@@ -18,6 +18,7 @@ forma de contar, algo que no se puede hacer), preguntá en una línea, sin expli
   escribirla) o `general`. Si no está claro, preguntá.
 - `obligatoria` falso si la presentó como preferencia ("prefiero", "mejor si").
 - Si dice que no o que es solo para este caso: aplicala ahora y no la guardes.
+- Si es sobre cómo calcular SOFA, SOFA 2 o SAPS 3, no es una regla: seguí el skill `puntajes`.
 - No guardes reglas que no aprobó, ni inventes reglas a partir de suposiciones.
 - Si una regla nueva contradice una guardada, mostrá las dos y preguntá cuál queda.
 
