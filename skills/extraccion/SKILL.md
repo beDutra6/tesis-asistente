@@ -30,6 +30,7 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 6. **Completos con huecos:** si `estado_inicial` trae `pacientes_completos_con_variables_sin_cargar`
    (variables agregadas después de extraerlos), decilo en una línea (cuántos pacientes y qué variables) y
    preguntá si las completás. Si dice que sí, buscá y cargá solo esas variables, sin rehacer el resto.
+   Si trae `puntajes_que_ya_tiene`, antes de extraer preguntale qué hacer con los puntajes que ya tiene (skill `puntajes`).
 7. `ver_diccionario`: leé las reglas y todas las variables. No cargues nada fuera del diccionario.
 8. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
    primero los que quedaron en proceso.
@@ -44,7 +45,10 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    `{"bloque.variable": {"valor": ..., "pagina": "34", "nota": "opcional"}}`
    - Sin dato en la historia: `{"valor": "no_consta"}`.
    - Si hay errores de validación, corregí y volvé a guardar solo esas variables.
+   - `ya_cargadas_con_otro_valor`: no se cambiaron. Seguí con lo demás y al final mostrale una tabla (dato, el que estaba,
+     el nuevo y sus páginas) y preguntale cuál vale. `reemplazar` solo para los que él diga.
 6. Al terminar todos los bloques: `marcar_paciente` → `completo` (calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC).
+   Si dice que ya tenía puntajes y dan distinto, quedaron los que tenía: preguntale (skill `puntajes`).
    Si algo quedó dudoso, poné la duda en `nota` del paciente.
 
 ## Planilla de paraclínicas (Excel del médico)
@@ -71,6 +75,7 @@ copie filas: tiene nombres y cédulas.
    - `distintos_a_lo_ya_cargado`: quedó lo de la historia. Mostrale una tabla breve (paciente, dato, planilla,
      historia y página) y preguntale cuál vale. Recordá que los puntajes usan el peor valor del período, que
      puede no ser el de la planilla.
+   - `puntajes_que_darian_distinto`: quedaron los que tenía. Preguntale si los deja o los recalcula (skill `puntajes`).
    - `formato_no_legible`: que lo abra en Excel y use Guardar como → Libro de Excel (.xlsx), en la misma carpeta.
    - Una hoja no reconocida: decile que quien le instaló el asistente tiene que ajustar la lectura.
 3. Los valores quedan en `paraclinica_ingreso` y `paraclinica_tqt`. Además completan, solo si estaban vacíos,
@@ -92,7 +97,7 @@ copie filas: tiene nombres y cédulas.
   situación quirúrgica o motivo queda "incompleto". Los valores de la planilla son del día del ingreso: si la
   historia trae el de esa hora, vale ese.
 - **Pacientes ya extraídos** antes de tener estos dos puntajes: `pacientes_sin_variable` dice a quién le falta;
-  ofrecé completar solo esos bloques.
+  ofrecé completar solo esos bloques. Si ya tiene su SAPS 3 o su SOFA hecho aparte, no hace falta: skill `puntajes`.
 - **No calcules puntajes vos.** Cargá los componentes; el programa calcula.
 - **Puntaje anotado por el equipo:** si la historia trae el APACHE II (o el SOFA) ya calculado, cargalo en
   `apache_ii_registrado` (o `sofa_registrado`) con su página. Algunas historias traen la ficha de APACHE II

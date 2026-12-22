@@ -693,8 +693,8 @@ def cargar(r: Rutas, valores_sin_momento: str | None = None) -> dict:
     finally:
         con.close()
     from . import servicio
-    for pid in sorted(res["cambiados"] & completos):
-        servicio.calcular(r, pid)
+    duda = {x["paciente"]: x["a_confirmar"] for pid in sorted(res["cambiados"] & completos)
+            for x in servicio.calcular(r, pid, recalcular=False) if "a_confirmar" in x}
 
     con_datos = {p for p, _, _ in lectura.valores}
     pendiente = bool(lectura.sin_momento)
@@ -715,6 +715,7 @@ def cargar(r: Rutas, valores_sin_momento: str | None = None) -> dict:
         "filas_que_podrian_ser_de": pistas,
         "fechas_a_corregir": _agrupar_filas(lectura.fechas_malas),
         "pacientes_con_varias_tqt": res["varias_tqt"],
+        "puntajes_que_darian_distinto": duda,    # quedaron los que tenía, hasta que el médico diga
         "hojas": lectura.hojas,
     }
     if ilegibles:

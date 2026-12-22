@@ -8,12 +8,13 @@ import json
 import re
 import sqlite3
 
-from . import calculos, criterios, db
+from . import calculos, criterios, db, previos
 from .anonimizar import sin_tildes
 from .diccionario import NO_CONSTA, cargar, validar
 from .vault import Rutas
 
 MAX_PAGINAS_LECTURA = 25
+MARCA_MANUAL = "Corregido a mano en la pantalla"
 
 SECCIONES = {
     "ingreso": ["ingreso"],
@@ -188,7 +189,8 @@ def ver(r: Rutas, pid: str) -> str:
                 if isinstance(val, dict):  # puntaje calculado
                     val = (f"{val.get('valor')}" + (f" (faltan: {', '.join(val['faltan'])})" if val.get("faltan") else "")
                            + (f" (contados como normales: {', '.join(val['contados_como_normales'])})"
-                              if val.get("contados_como_normales") else ""))
+                              if val.get("contados_como_normales") else "")
+                           + (f" (no se recalcula: {val['fijo']})" if val.get("fijo") else ""))
                 origen = f" [{_origen(x['pagina'], 'p')}]" if x["pagina"] and x["pagina"] != "calculado" else ""
                 nota = f" — {x['nota']}" if x["nota"] else ""
                 out.append(f"- {v.nombre}: {val}{origen}{nota}")
@@ -279,16 +281,17 @@ def tabla(r: Rutas, pacientes: list[str] | str | None, variables: list[str] | st
 
 # ---------- escritura ----------
 
-def guardar(r: Rutas, pid: str, datos: dict) -> dict:
+def guardar(r: Rutas, pid: str, datos: dict, reemplazar: bool = True) -> dict:
     """datos: {"bloque.variable": {"valor": x, "pagina": "12", "nota": "..."}}  (o {"bloque.variable": x} para no_consta)
-    Guarda lo válido y devuelve los errores para corregir."""
+    Guarda lo válido y devuelve los errores para corregir. Con reemplazar=False no cambia lo que ya tenía un paciente
+    completo ni lo corregido a mano (salvo lo que vino de la planilla)."""
     pid = norm_id(pid)
     d = cargar(r.diccionario)
-    ok, errores, conservadas = [], {}, []
+    ok, errores, conservadas, distintas = [], {}, [], {}
     con = db.conectar(r)
     try:
-        _paciente(con, pid)
-        previos = db.valores_de(con, pid)
+        completo = _paciente(con, pid)["estado"] == "completo"
+        antes = db.valores_de(con, pid)
         for clave, entrada in datos.items():
             v = d.por_clave.get(clave)
             if v is None:
@@ -306,8 +309,14 @@ def guardar(r: Rutas, pid: str, datos: dict) -> dict:
             if valor != NO_CONSTA and not pagina:
                 errores[clave] = "Falta 'pagina' de origen (obligatoria salvo para no_consta)."
                 continue
-            if valor == NO_CONSTA and not pagina and (previos.get((v.bloque, v.nombre)) or {}).get("pagina") == "planilla":
+            if valor == NO_CONSTA and not pagina and (antes.get((v.bloque, v.nombre)) or {}).get("pagina") == "planilla":
                 conservadas.append(clave)  # no está en la historia, pero sí en la planilla del médico
+                continue
+            x = antes.get((v.bloque, v.nombre))
+            if not reemplazar and x and x["valor"] not in (NO_CONSTA, valor) and (
+                    MARCA_MANUAL in (x["nota"] or "") or completo and x["pagina"] != "planilla"):
+                distintas[clave] = {"cargado": x["valor"], "pagina": x["pagina"], "nuevo": valor, "pagina_nueva": pagina,
+                                    **({"corregido_a_mano": True} if MARCA_MANUAL in (x["nota"] or "") else {})}
                 continue
             db.guardar_valor(con, pid, v.bloque, v.nombre, valor, pagina, entrada.get("nota"))
             ok.append(clave)
@@ -319,6 +328,9 @@ def guardar(r: Rutas, pid: str, datos: dict) -> dict:
     res = {"guardadas": len(ok), "errores": errores}
     if conservadas:
         res["se_conserva_el_valor_de_la_planilla"] = conservadas
+    if distintas:
+        res["ya_cargadas_con_otro_valor"] = distintas
+        res["que_hacer"] = "No se cambiaron. Mostrale al médico los dos valores y preguntale cuál vale."
     return res
 
 
@@ -333,53 +345,70 @@ def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
         con.commit()
     finally:
         con.close()
+    duda = None
     if estado == "completo":
-        calcular(r, pid)
+        duda = calcular(r, pid, recalcular=False)[0].get("a_confirmar")
         from .bitacora import auto
         auto(r, f"Paciente {pid} extraído completo" + (f" (nota: {nota})" if nota else ""), "extraccion", "avance")
-    return f"Paciente {pid}: {estado}"
+    return f"Paciente {pid}: {estado}" + (f". Ya tenía puntajes y ahora dan distinto: {json.dumps(duda, ensure_ascii=False)}. "
+                                          "Quedaron los que tenía; preguntale al médico si los deja o los recalcula."
+                                          if duda else "")
 
 
-def calcular(r: Rutas, pid: str | None = None) -> list[dict]:
+def puntajes_de(d, crit: dict, vals: dict) -> dict:
+    """Los puntajes y cocientes de un paciente según sus datos, sin guardar nada: {(bloque, variable): resultado}."""
+    bloque = lambda b: {k[1]: x["valor"] for k, x in vals.items()  # noqa: E731
+                        if k[0] == b and x["pagina"] != "calculado"}
+    gen, pre, calc = bloque("generales"), bloque("pre_tqt"), {}
+    if "apache_ii.apache_ii" in d.por_clave:
+        calc[("apache_ii", "apache_ii")] = calculos.apache_ii(bloque("apache_ii"), gen.get("edad"))
+    for k in criterios.PUNTAJES:
+        if f"{k}.{k}" in d.por_clave:
+            calc[(k, k)] = criterios.calcular(k, criterios.valores(vals), crit.get(k), d)
+    if "pre_tqt.pafi" in d.por_clave:
+        calc[("pre_tqt", "pafi")] = calculos.pafi(pre.get("pao2"), pre.get("fio2"))
+    if "generales.imc" in d.por_clave:
+        calc[("generales", "imc")] = calculos.imc(gen.get("peso"), gen.get("talla"))
+    return calc
+
+
+def calcular(r: Rutas, pid: str | None = None, recalcular: bool | set[str] = True) -> list[dict]:
+    """recalcular: si un paciente ya completo tiene un puntaje y ahora da otro, ¿se reemplaza? True, False o cuáles. Los que
+    no, quedan como estaban y van en 'a_confirmar'. Los que el médico pidió dejar no se tocan nunca."""
     d = cargar(r.diccionario)
     crit = criterios.leer(r)
     con = db.conectar(r)
     try:
-        ids = [norm_id(pid)] if pid else [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
+        estados = {f["id"]: f["estado"] for f in con.execute("SELECT id, estado FROM pacientes ORDER BY id")}
         res = []
-        for p in ids:
+        for p in [norm_id(pid)] if pid else list(estados):
             vals = db.valores_de(con, p)
-            bloque = lambda b: {k[1]: x["valor"] for k, x in vals.items()  # noqa: E731
-                                if k[0] == b and x["pagina"] != "calculado"}
-            gen = bloque("generales")
-            calc = {}
-            if "apache_ii.apache_ii" in d.por_clave:
-                calc[("apache_ii", "apache_ii")] = calculos.apache_ii(bloque("apache_ii"), gen.get("edad"))
-            if "sofa.sofa" in d.por_clave:
-                calc[("sofa", "sofa")] = criterios.calcular("sofa", criterios.valores(vals), crit.get("sofa"), d)
-            if "sofa_2.sofa_2" in d.por_clave:
-                calc[("sofa_2", "sofa_2")] = criterios.calcular("sofa_2", criterios.valores(vals), crit.get("sofa_2"), d)
-            if "saps_3.saps_3" in d.por_clave:
-                saps = calc[("saps_3", "saps_3")] = criterios.calcular("saps_3", criterios.valores(vals), crit.get("saps_3"), d)
-                for var, region in (("saps_3_mortalidad", "global"), ("saps_3_mortalidad_sudamerica", "sudamerica")):
-                    if f"saps_3.{var}" in d.por_clave:
-                        calc[("saps_3", var)] = (None if criterios.cambia_los_puntos(crit.get("saps_3"))
-                                                 else calculos.saps_3_mortalidad(saps["valor"], region))
-            pre = bloque("pre_tqt")
-            if "pre_tqt.pafi" in d.por_clave:
-                calc[("pre_tqt", "pafi")] = calculos.pafi(pre.get("pao2"), pre.get("fio2"))
-            if "generales.imc" in d.por_clave:
-                calc[("generales", "imc")] = calculos.imc(gen.get("peso"), gen.get("talla"))
+            calc, duda, fijos = puntajes_de(d, crit, vals), {}, []
+            for k in previos.PUNTAJES:
+                nuevo, x = calc.get((k, k)), vals.get((k, k))
+                if nuevo is None:
+                    continue
+                if previos.es_fijo(x):
+                    fijos.append(k)
+                elif not (recalcular is True or recalcular and k in recalcular) and previos.en_duda(x, nuevo["valor"]):
+                    duda[k] = {"tiene": previos.numero(x), "daria_ahora": nuevo["valor"]}
+                else:
+                    if estados.get(p) != "completo":
+                        nuevo["parcial"] = True
+                    continue
+                calc[(k, k)] = x["valor"] if isinstance(x["valor"], dict) else {"valor": x["valor"]}
+            for var, region in (("saps_3_mortalidad", "global"), ("saps_3_mortalidad_sudamerica", "sudamerica")):
+                if f"saps_3.{var}" in d.por_clave and ("saps_3", "saps_3") in calc:
+                    calc[("saps_3", var)] = (None if criterios.cambia_los_puntos(crit.get("saps_3"))
+                                             else calculos.saps_3_mortalidad(calc[("saps_3", "saps_3")]["valor"], region))
             for (b, var), valor in calc.items():
-                if valor is None:
-                    valor = NO_CONSTA
-                db.guardar_valor(con, p, b, var, valor, "calculado", None)
-            res.append({"paciente": p,
-                        "apache_ii": calc.get(("apache_ii", "apache_ii"), {}).get("valor"),
-                        "saps_3": calc.get(("saps_3", "saps_3"), {}).get("valor"),
-                        "sofa": calc.get(("sofa", "sofa"), {}).get("valor"),
-                        "sofa_2": calc.get(("sofa_2", "sofa_2"), {}).get("valor"),
-                        "pafi": calc.get(("pre_tqt", "pafi")), "imc": calc.get(("generales", "imc"))})
+                x = vals.get((b, var))
+                if b == var and (b in duda or b in fijos) or x and x["pagina"] != "calculado" and x["valor"] != NO_CONSTA:
+                    continue
+                db.guardar_valor(con, p, b, var, NO_CONSTA if valor is None else valor, "calculado", None)
+            res.append({"paciente": p, **{k: calc.get((k, k), {}).get("valor") for k in ("apache_ii", "saps_3", "sofa", "sofa_2")},
+                        "pafi": calc.get(("pre_tqt", "pafi")), "imc": calc.get(("generales", "imc")),
+                        **({"a_confirmar": duda} if duda else {}), **({"se_dejaron_como_estaban": fijos} if fijos else {})})
         con.commit()
         return res
     finally:

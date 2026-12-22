@@ -302,6 +302,7 @@ def cambiar(r: Rutas, puntaje: str, componente: str | None = None, reglas: list[
             descripcion: str | None = None, quitar: bool = False, faltantes: str | None = None,
             volver_al_original: bool = False, aplicar: bool = False) -> dict:
     """Sin aplicar=True no guarda nada: devuelve cómo cambiaría cada paciente."""
+    from . import previos
     k, d, datos = _puntaje(puntaje), cargar(r.diccionario), leer(r)
     antes = datos.get(k)
     crit = {"faltantes": (antes or {}).get("faltantes", "normal"), "quitados": list((antes or {}).get("quitados") or []),
@@ -348,9 +349,13 @@ def cambiar(r: Rutas, puntaje: str, componente: str | None = None, reglas: list[
     con = db.conectar(r)
     try:
         ids = [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
-        cambian, igual = {}, 0
+        cambian, igual, fijos = {}, 0, []
         for p in ids:
-            v = valores(db.valores_de(con, p))
+            vals = db.valores_de(con, p)
+            if previos.es_fijo(vals.get((k, k))):
+                fijos.append(p)
+                continue
+            v = valores(vals)
             a, b = calcular(k, v, antes, d)["valor"], calcular(k, v, nuevo, d)["valor"]
             if a == b:
                 igual += 1
@@ -360,6 +365,8 @@ def cambiar(r: Rutas, puntaje: str, componente: str | None = None, reglas: list[
         con.close()
     res = {"puntaje": PUNTAJES[k], "criterio": _resumen(nuevo) if nuevo else "el del artículo, sin cambios",
            "pacientes_que_cambian": cambian, "pacientes_iguales": igual, "guardado": bool(aplicar)}
+    if fijos:
+        res["no_cambian_porque_el_medico_los_dejo"] = fijos
     if reglas is not None and comp not in COMPONENTES[k]:
         res["componente_nuevo"] = f"'{comp}' no es uno de los originales: se suma a ellos, no reemplaza a ninguno."
     if k == "saps_3" and cambia_los_puntos(nuevo):
@@ -374,15 +381,19 @@ def cambiar(r: Rutas, puntaje: str, componente: str | None = None, reglas: list[
     _escribir(r, datos)
     from . import servicio
     from .bitacora import auto
-    servicio.calcular(r)
+    servicio.calcular(r, recalcular={k})
     auto(r, f"Cuenta de {PUNTAJES[k]}: {res['criterio']}", ambito="datos", tipo="decision")
     return res
 
 
-def confirmar(r: Rutas) -> str:
+def anotar(r: Rutas, **cosas) -> None:
     datos = leer(r)
-    datos["confirmado"] = True
-    _escribir(r, datos)
+    if any(datos.get(k) != v for k, v in cosas.items()):
+        _escribir(r, {**datos, **cosas})
+
+
+def confirmar(r: Rutas) -> str:
+    anotar(r, confirmado=True)
     return "Listo: el médico confirmó cómo se calculan SOFA, SOFA 2 y SAPS 3."
 
 

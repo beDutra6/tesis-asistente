@@ -5,10 +5,12 @@ No expone la carpeta privada ni la ingesta de originales con datos: la ingesta d
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 from mcp.server import MCPServer
 
+from . import db
 from . import paraclinicas as pc
 from . import servicio as s
 from .ingesta import abrir_carpeta, buscar_numero, estado_general, importar, ingestar
@@ -62,6 +64,16 @@ def _r():
     return rutas()
 
 
+def _con_copia():
+    """Igual que _r(), pero deja una copia de la base antes del primer cambio del día."""
+    r = _r()
+    try:
+        db.copia(r, VERSION_CARGADA)
+    except (OSError, sqlite3.Error):             # sin espacio o en uso: no frena el trabajo
+        pass
+    return r
+
+
 def _ok(fn, *a, **k) -> str:
     try:
         res = fn(*a, **k)
@@ -93,7 +105,9 @@ def estado_inicial() -> str:
             faltan = v.completos_con_faltantes(r)
             if faltan:
                 e["pacientes_completos_con_variables_sin_cargar"] = faltan
-            from . import criterios
+            from . import criterios, previos
+            if aviso := previos.aviso(r):
+                e["puntajes_que_ya_tiene"] = aviso
             if aviso := criterios.aviso(r):
                 e["como_calcular_puntajes"] = aviso
             from . import bitacora as b
@@ -135,7 +149,7 @@ def preparar_vault() -> str:
 def ingestar_historias(motor: str = "rapido", rehacer: bool = False) -> str:
     """Procesa y anonimiza los PDF de la carpeta privada de originales. Devuelve solo un resumen sin datos personales.
     motor: 'rapido' (texto digital) o 'docling' (tablas / escaneados, más lento)."""
-    r = _r()
+    r = _con_copia()
     inicializar(r)
 
     def _ingestar():
@@ -152,7 +166,7 @@ def importar_historias(carpeta: str, motor: str = "rapido") -> str:
     Varios PDF del mismo paciente se unen solos (subcarpeta propia o mismo nombre con una parte entre
     paréntesis, como "Historia (DO).pdf"). Los PDF que empiezan con "Registro" se guardan como referencia
     y no se ingresan. Si hay un Excel de paraclínicas, también lo suma. Devuelve el número de cada paciente y el estado de su anonimización, sin datos personales."""
-    r = _r()
+    r = _con_copia()
     inicializar(r)
 
     def _importar():
@@ -170,7 +184,7 @@ def cargar_paraclinicas(archivo: str | None = None, valores_sin_momento: str | N
     archivo: solo si el médico dijo dónde está; si ya la dejó en la carpeta de historias, no hace falta.
     valores_sin_momento: solo si el resultado trae `falta_saber_el_momento`, y con lo que contestó el médico:
     ingreso | tqt (un solo juego de valores) | ingreso_primero | tqt_primero (dos juegos). Queda recordado."""
-    r = _r()
+    r = _con_copia()
     inicializar(r)
 
     def _cargar():
@@ -384,10 +398,12 @@ def buscar_texto(consulta: str, paciente: str | None = None, limite: int = 20) -
 
 
 @app.tool()
-def guardar_variables(paciente: str, datos: dict) -> str:
+def guardar_variables(paciente: str, datos: dict, reemplazar: bool = False) -> str:
     """Guarda variables de un paciente. datos = {"bloque.variable": {"valor": ..., "pagina": "12", "nota": "opcional"}}.
-    Si no figura en la historia: {"valor": "no_consta"} (sin página). Devuelve las guardadas y los errores a corregir."""
-    return _ok(s.guardar, _r(), paciente, datos)
+    Si no figura en la historia: {"valor": "no_consta"} (sin página). Devuelve las guardadas y los errores a corregir.
+    Lo que ya tenía un paciente completo, o lo corregido a mano, no se cambia: vuelve en `ya_cargadas_con_otro_valor`.
+    reemplazar=True SOLO para esas variables y cuando el médico dijo que vale el valor nuevo."""
+    return _ok(s.guardar, _con_copia(), paciente, datos, reemplazar)
 
 
 @app.tool()
@@ -399,13 +415,28 @@ def ver_paciente(paciente: str) -> str:
 @app.tool()
 def marcar_paciente(paciente: str, estado: str, nota: str | None = None) -> str:
     """Cambia el estado: pendiente | en_proceso | completo. Al completar se calculan los puntajes."""
-    return _ok(s.marcar, _r(), paciente, estado, nota)
+    return _ok(s.marcar, _con_copia(), paciente, estado, nota)
 
 
 @app.tool()
 def calcular_puntajes(paciente: str | None = None) -> str:
-    """Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC desde los componentes (de un paciente o de todos)."""
-    return _ok(s.calcular, _r(), paciente)
+    """Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC desde los componentes (de un paciente o de todos).
+    Si un paciente completo ya tenía un puntaje y ahora da otro, queda el que tenía y vuelve en `a_confirmar`."""
+    return _ok(s.calcular, _con_copia(), paciente, False)
+
+
+@app.tool()
+def puntajes_ya_calculados(accion: str = "ver", puntajes: list[str] | None = None, pacientes: list[str] | None = None,
+                           valores: dict | None = None) -> str:
+    """Qué hacer con los puntajes que el médico ya tiene (APACHE II, SOFA, SOFA 2, SAPS 3). Lo decide él: preguntale.
+    accion: ver (lo guardado y lo que daría ahora; no cambia nada) | dejar (quedan como están y no se recalculan más) |
+    recalcular (con los datos de ahora; también suelta los que se habían dejado) | cargar (los que él calculó aparte).
+    puntajes: apache_ii, sofa, sofa_2, saps_3 (vacío = todos). pacientes: ["001", ...] (vacío = todos).
+    valores, solo para cargar: {"001": {"saps_3": 54, "sofa": 8}}, con los números que dio el médico."""
+    from . import previos
+    if accion == "ver":
+        return _ok(previos.ver, _r(), puntajes, pacientes)
+    return _ok(previos.decidir, _con_copia(), accion, puntajes, pacientes, valores)
 
 
 @app.tool()

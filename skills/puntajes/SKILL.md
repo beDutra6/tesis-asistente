@@ -1,12 +1,31 @@
 ---
 name: puntajes
-description: Explicar cómo se calculan SOFA, SOFA 2 y SAPS 3 y cambiar la cuenta según lo que explique el médico. Usar cuando pregunta cómo se calcula ("¿cómo sacás el SOFA?"), cuando quiere otra forma ("yo lo calculo distinto", "no cuentes el neurológico", "tomá en cuenta la diálisis", "si falta un dato no lo calcules"), cuando un puntaje no le coincide con el suyo, o cuando `estado_inicial` trae `como_calcular_puntajes`.
+description: Explicar cómo se calculan SOFA, SOFA 2 y SAPS 3 y cambiar la cuenta según lo que explique el médico. Usar cuando pregunta cómo se calcula ("¿cómo sacás el SOFA?"), cuando quiere otra forma ("yo lo calculo distinto", "no cuentes el neurológico", "tomá en cuenta la diálisis", "si falta un dato no lo calcules"), cuando un puntaje no le coincide con el suyo, cuando ya tiene puntajes calculados ("el SOFA ya lo tengo", "no me cambies los que hice"), o cuando `estado_inicial` trae `como_calcular_puntajes` o `puntajes_que_ya_tiene`.
 ---
 
 # Cómo se calculan SOFA, SOFA 2 y SAPS 3
 
 Se calculan los tres, siempre. Por defecto, como en los artículos originales. Si el médico quiere otra cuenta, vale la
 suya. La cuenta la hace siempre el programa: nunca calcules ni corrijas un puntaje por tu cuenta.
+
+## Los puntajes que ya tiene
+Ninguno cambia sin que él lo diga. Si `estado_inicial` trae `puntajes_que_ya_tiene`, preguntá esto primero, antes de
+extraer, de calcular o de hablar de cómo se calculan:
+1. *¿Ya tenés puntajes calculados, como el SOFA o el SAPS 3? ¿Los dejo como están o los vuelvo a calcular?*
+2. `puntajes_ya_calculados` (ver) te dice cuáles darían distinto. Mostralos en una tabla breve: paciente, puntaje, el que
+   tiene, el que daría ahora. Si hay datos contados como normales, decilo: suele ser el motivo de la diferencia.
+3. Según lo que diga, y puede ser distinto por puntaje o por paciente:
+   - **Dejarlos** → `dejar`. No se recalculan más, aunque cambien los datos o la forma de calcular.
+   - **Volver a calcularlos** → `recalcular`. El número nuevo reemplaza al anterior.
+   - **Los tiene hechos aparte** (en una hoja, en su Excel) → pedile los números por paciente, sin nombres ni cédulas,
+     repetíselos en una tabla y, con su sí, `cargar`. Quedan marcados como calculados por él.
+   - **No tiene ninguno** → `recalcular`, así no se vuelve a preguntar.
+   Lo que no mencionó, preguntalo. Ejemplo: "SOFA y SAPS 3 los dejo; el SOFA 2, calculalo".
+4. `otras_variables_con_puntajes_anotados`: son puntajes que figuran en la historia o en variables suyas. Si dice que esos
+   son los que valen, ofrecé cargarlos.
+5. Si más adelante una herramienta devuelve `a_confirmar` o `puntajes_que_darian_distinto`, quedó el que tenía: mostrale los
+   dos y preguntá lo mismo, solo por esos.
+En Métodos hay que decir cuáles calculó él y cuáles el programa.
 
 ## Contarle la cuenta (una vez, y cada vez que pregunte)
 1. `ver_calculo_puntajes`. Resumilo en pocas líneas: qué componentes suma, de qué momento son los datos (SOFA y SOFA 2,

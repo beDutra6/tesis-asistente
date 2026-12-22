@@ -110,7 +110,11 @@ def test_completa_huecos_sin_pisar_la_historia(r):
     res = pc.cargar(r)
     sofa = _vals(r, "001", "sofa")
     assert sofa["creatinina"] == 1.1 and sofa["plaquetas"] == 95 and sofa["bilirrubina"] == 1.5
-    assert sofa["sofa"]["valor"] == antes + 3  # plaquetas 95 (2) + bilirrubina 1,5 (1)
+    # el puntaje que ya tenía no cambia hasta que el médico lo diga: plaquetas 95 (2) + bilirrubina 1,5 (1)
+    assert sofa["sofa"]["valor"] == antes
+    assert res["puntajes_que_darian_distinto"]["001"]["sofa"] == {"tiene": antes, "daria_ahora": antes + 3}
+    s.calcular(r, "1", recalcular={"sofa"})
+    assert _vals(r, "001", "sofa")["sofa"]["valor"] == antes + 3
     assert res["distintos_a_lo_ya_cargado"] == [
         {"paciente": "001", "variable": "sofa.creatinina", "planilla": 2.4, "ya_cargado": 1.1, "origen": "3"}]
     assert _vals(r, "001", "pre_tqt")["hemoglobina"] == 9.8

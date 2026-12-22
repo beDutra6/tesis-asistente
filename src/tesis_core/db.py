@@ -70,6 +70,27 @@ def conectar(r: Rutas) -> sqlite3.Connection:
     return con
 
 
+def copia(r: Rutas, version: str = "", conservar: int = 7) -> None:
+    """Una copia de la base por día y por versión, antes del primer cambio. Quedan las últimas en 'historial'."""
+    if not r.db.exists():
+        return
+    hist = r.vault / "historial"
+    destino = hist / f"tesis-{datetime.now():%Y%m%d}{'-v' + version if version else ''}.sqlite"
+    if destino.exists():
+        return
+    hist.mkdir(parents=True, exist_ok=True)
+    parcial = destino.with_suffix(".parcial")
+    origen, copia_ = sqlite3.connect(r.db), sqlite3.connect(parcial)
+    try:
+        origen.backup(copia_)
+    finally:
+        copia_.close()
+        origen.close()
+    parcial.replace(destino)
+    for vieja in sorted(hist.glob("tesis-*.sqlite"), key=lambda p: p.stat().st_mtime)[:-conservar]:
+        vieja.unlink()
+
+
 def ahora() -> str:
     return datetime.now().isoformat(timespec="seconds")
 

@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import db
+from . import criterios, db
 from .diccionario import NO_CONSTA, cargar
+from .servicio import MARCA_MANUAL
 from .vault import Rutas
 
 BLOQUES_COMPLICACION = ("complicaciones_procedimiento", "complicaciones_uci")
@@ -94,6 +95,8 @@ def datos_visor(r: Rutas) -> dict:
             if x and isinstance(x["valor"], dict) and x["valor"].get("criterio_del_medico"):
                 item["nota"] = " · ".join(t for t in (
                     "Con el criterio del médico (" + x["valor"]["criterio_del_medico"] + ")", item["nota"]) if t)
+            if x and isinstance(x["valor"], dict) and x["valor"].get("fijo"):
+                item["nota"] = " · ".join(t for t in ("No se recalcula: " + x["valor"]["fijo"], item["nota"]) if t)
             detalle[v.clave] = item
         for n, x in tqts.get(p["id"], {}).items():
             for ex, valor in x.items():
@@ -150,7 +153,6 @@ def generar(r: Rutas) -> Path:
 
 # ---------- edición desde la pantalla ----------
 
-MARCA_MANUAL = "Corregido a mano en la pantalla"
 
 
 def editar(r: Rutas, pid: str, clave: str, valor, pagina=None, nota=None) -> dict:
@@ -189,7 +191,9 @@ def editar(r: Rutas, pid: str, clave: str, valor, pagina=None, nota=None) -> dic
     auto(r, f"Paciente {pid}: {clave} corregido a mano en la pantalla "
             f"({_plano(antes) if antes else 'vacío'} -> {_plano(despues)})", ambito="datos")
     try:  # si cambió un componente, recalcula los puntajes
-        s.calcular(r, pid)
+        toca = {"sofa": {"sofa", "sofa_2"}, "generales": {"apache_ii", "saps_3", "sofa_2"}}.get(bloque, {bloque})
+        s.calcular(r, pid, recalcular=toca | {k for k, c in criterios.leer(r).items()
+                                              if isinstance(c, dict) and clave in json.dumps(c)})
     except Exception:  # noqa: BLE001 - el valor ya quedó guardado; el cálculo se puede rehacer después
         pass
     paciente = next(p for p in datos_visor(r)["pacientes"] if p["id"] == pid)
