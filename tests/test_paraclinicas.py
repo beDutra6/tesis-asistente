@@ -355,6 +355,47 @@ def test_dos_renglones_con_el_mismo_rotulo(r, primera):
     assert _vals(r, "002", "paraclinica_tqt")["hemoglobina"] == R_TQT[0]
 
 
+@pytest.mark.parametrize("ultimo", [None, "*TQT nº2", "Juan Rodriguez (TQT 2)"])
+def test_nombre_con_tqt_2_en_la_columna_de_la_cedula(r, ultimo):
+    """Como lo escribe el médico: "27-Nombre (TQT 1)" en su columna y, dos renglones abajo, "Nombre (TQT 2)" en la de la cédula."""
+    f5, f6 = datetime(2024, 5, 1), datetime(2024, 5, 20)
+    otros = [(f"Ana Perez{c}", 51111111.0 + k, (F1, G_ING), (F2, G_TQT)) for k, c in enumerate("abc")]
+    hoja = _como_la_del_doctor(*otros, ("Juan Rodriguez (TQT 1)", 49876543.0, (F3, R_ING), (F4, R_TQT), (f5, G_ING), (f6, G_TQT)))
+    hoja[1][-2][2], hoja[1][-1][2] = "Juan Rodriguez (TQT 2)", ultimo
+    _excel(r, hoja)
+    res = pc.cargar(r)
+    _sin_datos_personales(res)
+    varias = res["pacientes_con_varias_tqt"]["002"]
+    assert varias["tqt"] == {"1": "10/02/2024", "2": "20/05/2024"} and "falta_saber_el_momento" not in res
+    assert varias["con_ingreso_propio"] == {"1": "03/02/2024", "2": "01/05/2024"}
+    assert _vals(r, "002", "paraclinica_ingreso")["hemoglobina"] == R_ING[0]
+    s.guardar(r, "2", {"pre_tqt.fecha_tqt": {"valor": "20/05/2024", "pagina": "3"}})
+    pc.cargar(r)
+    assert _vals(r, "002", "paraclinica_ingreso")["hemoglobina"] == G_ING[0]
+    assert _vals(r, "002", "paraclinica_tqt")["hemoglobina"] == G_TQT[0]
+
+
+def test_otra_persona_en_la_columna_de_la_cedula_no_hereda(r):
+    hoja = _como_la_del_doctor(("María Gonzalez", 34567891.0, (F1, G_ING), (F2, G_TQT)),
+                               ("Juan Rodriguez (TQT 1)", 49876543.0, (F3, R_ING), (F4, R_TQT), (datetime(2024, 5, 1), G_ING)))
+    hoja[1][-1][2] = "Pedro Acosta (TQT 2)"
+    _excel(r, hoja)
+    res = pc.cargar(r)
+    _sin_datos_personales(res)
+    assert res["filas_sin_paciente"] == [{"donde": "hoja 1, fila 28", "motivo": "la fila no tiene cédula"}]
+    assert not res.get("pacientes_con_varias_tqt") and _vals(r, "002", "paraclinica_tqt")["hemoglobina"] == R_TQT[0]
+
+
+def test_tqt_numeradas_en_la_columna_de_la_cedula(r):
+    otros = [(f"Ana Perez{c}", 51111111.0 + k, (F1, G_ING), (F2, G_TQT)) for k, c in enumerate("abc")]
+    hoja = _como_la_del_doctor(*otros, ("Juan Rodriguez", 49876543.0, (F3, R_ING), (F4, R_TQT), (datetime(2024, 5, 1), G_TQT)))
+    hoja[1][-2][2], hoja[1][-1][2] = "*TQT nº1", "*TQT nº2"
+    _excel(r, hoja)
+    varias = pc.cargar(r)["pacientes_con_varias_tqt"]["002"]
+    assert varias["tqt"] == {"1": "10/02/2024", "2": "01/05/2024"} and "con_ingreso_propio" not in varias
+    assert _vals(r, "002", "paraclinica_ingreso")["hemoglobina"] == R_ING[0]
+
+
 def test_fecha_imposible_no_se_adivina(r):
     otros = [(f"Ana Perez{c}", 51111111.0 + k, (F1, G_ING), (F2, G_TQT)) for k, c in enumerate("abc")]
     hoja = _como_la_del_doctor(*otros, ("Juan Rodriguez", 49876543.0, (F3, R_ING), (F4, R_TQT)),

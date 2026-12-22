@@ -27,7 +27,7 @@ from .diccionario import NO_CONSTA, cargar as cargar_diccionario, validar
 from .vault import Rutas
 
 ORIGEN = "planilla"  # va en 'pagina', en lugar del número de página
-VERSION_LECTOR = 1   # subir cuando cambia la lectura: la planilla ya cargada se vuelve a leer sola
+VERSION_LECTOR = 2   # subir cuando cambia la lectura: la planilla ya cargada se vuelve a leer sola
 EXTENSIONES = (".xlsx", ".xlsm")
 EXTENSIONES_NO_LEGIBLES = (".xls", ".xlsb", ".ods", ".numbers", ".csv")
 
@@ -492,6 +492,11 @@ def _leer_tabla(h, t, etiqueta, de_hoja, claves, fechas, respuesta, out: _Lectur
                     numeros.append((g, ex, m, x))
         nombre = " ".join(str(celda(j)) for j in t.nombre if isinstance(celda(j), str))
         doc = next((d for j in t.documento if len(d := _digitos(celda(j))) >= 5), "")
+        corridas = []                            # "Nombre Apellido (TQT 2)" escrito en la columna de la cédula
+        if not nombre and not doc:
+            corridas = [j for j in t.documento if _N_TQT.search(x := _plano(celda(j)))
+                        and len(_tokens(_MOMENTOS["tqt"].sub(" ", x))) >= 2]
+            nombre = " ".join(str(celda(j)) for j in corridas)
         if not doc:  # nombre y cédula en la misma celda
             m_doc = re.search(r"\d[\d.\-\s]{4,}\d", nombre)
             doc = _digitos(m_doc.group(0)) if m_doc else ""
@@ -505,7 +510,7 @@ def _leer_tabla(h, t, etiqueta, de_hoja, claves, fechas, respuesta, out: _Lectur
                 nombre, doc = previa[0], previa[1]
         elif doc:
             juego = None
-        rotulos = [_plano(celda(j)) for j in range(len(fila)) if j not in examenes and j not in t.nombre]
+        rotulos = [_plano(celda(j)) for j in range(len(fila)) if j not in examenes and j not in t.nombre + corridas]
         m_fila = _momento(*rotulos)
         num = next((int(m.group(1)) for x in rotulos if (m := _N_TQT.search(x))), None) if m_fila == "tqt" else None
         f_fila = celda(t.fecha[0]) if con_fecha else None
