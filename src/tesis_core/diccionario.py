@@ -47,7 +47,12 @@ def _sumar_nuevas(datos: dict) -> dict:
     if int(datos.get("version") or 0) >= int(base.get("version") or 0):
         return datos
     propios = {b["id"]: b for b in datos["bloques"]}
+    version = int(datos.get("version") or 0)
     for b in base["bloques"]:
+        # 'desde' = versión en que se agregó el bloque (sin marca: 3 o anterior). Lo que el Vault ya había recibido
+        # no se vuelve a sumar, porque si falta es que el médico lo quitó.
+        if version >= int(b.get("desde") or 3):
+            continue
         if b["id"] not in propios:
             datos["bloques"].append(b)
             continue

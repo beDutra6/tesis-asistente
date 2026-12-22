@@ -37,6 +37,14 @@ la primera versión.
    fechas exactas no se borran. La fecha de nacimiento sí se cambia por la edad.
 10. **Motor de PDF por defecto: pypdfium2** (rápido; los PDF son digitales). Docling queda opcional
     (`--motor docling`) porque en CPU sería lentísimo para ~38.000 páginas.
+    **Planilla de paraclínicas** (0.4.10, `paraclinicas.py`): Excel del médico con nombre y cédula. Se lee solo
+    localmente, se une con `claves.csv` y al Vault pasan solo números, con origen "planilla". Ante la duda
+    (identidad o momento) no se carga y se informa hoja y fila. **Decisiones de Bruno:** cada fila se une solo por
+    la cédula completa (los números y nombres de los archivos no coinciden con el Excel, no usarlos); un paciente
+    puede tener n renglones: ingreso, TQT 1, TQT 2..., y una TQT puede traer su propio ingreso (dos renglones con el
+    mismo rótulo). Van todas a la tabla `paraclinicas`; en variables y puntajes, una sola, que confirma el médico.
+    Probado con el Excel real y 6 historias en la máquina de Bruno; si algo no se reconoce, el resultado trae su
+    forma enmascarada. Lo que lee los originales lo corre Bruno.
 11. **Datos reales nunca en la nube ni en el repo.** La prueba con historias reales se hace en la máquina de Bruno.
 
 ## 3. Estado actual

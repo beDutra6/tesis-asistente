@@ -310,6 +310,9 @@ def importar(r: Rutas, origen: Path, motor: str = "rapido", progreso=print) -> d
             b.parent.mkdir(parents=True, exist_ok=True)
             b.write_bytes(a.read_bytes())
             nuevos += 1
+    if origen.is_dir():  # planilla de paraclínicas que venga en la misma carpeta
+        from .paraclinicas import traer
+        traer(r, origen)
     # qué grupos de originales corresponden a lo importado
     destinos = {b.resolve() for _, b in copias}
     grupos, _ = agrupar(r.originales)
@@ -358,8 +361,13 @@ def estado_general(r: Rutas) -> dict:
                     revisar.append(f["id"])
         finally:
             con.close()
-    return {"configurado": True, "historias_sin_cargar": sin_cargar, "referencias": referencias,
-            "pacientes": pacientes, "anonimizacion_a_revisar": revisar}
+    e = {"configurado": True, "historias_sin_cargar": sin_cargar, "referencias": referencias,
+         "pacientes": pacientes, "anonimizacion_a_revisar": revisar}
+    from .paraclinicas import estado as estado_planilla
+    planilla = estado_planilla(r)
+    if planilla:
+        e["planilla_de_paraclinicas"] = planilla
+    return e
 
 
 def buscar_numero(r: Rutas, texto: str) -> list[str]:

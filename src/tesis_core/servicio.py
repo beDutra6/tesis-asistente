@@ -38,6 +38,11 @@ def norm_id(pid: str) -> str:
     return f"{int(d):03d}"
 
 
+def _origen(pagina: str, prefijo: str) -> str:
+    """'12' -> 'p12'; 'planilla' y 'manual' no son páginas."""
+    return prefijo + pagina if pagina[:1].isdigit() else pagina
+
+
 def _paciente(con, pid: str) -> sqlite3.Row:
     fila = con.execute("SELECT * FROM pacientes WHERE id=?", (pid,)).fetchone()
     if not fila:
@@ -160,6 +165,8 @@ def ver(r: Rutas, pid: str) -> str:
     try:
         p = _paciente(con, pid)
         vals = db.valores_de(con, pid)
+        from .paraclinicas import otras_tqt
+        tqts = otras_tqt(con).get(pid, {})
     finally:
         con.close()
     out = [f"Paciente {pid} — estado: {p['estado']} · anonimización: {p['anonimizacion']} · {p['paginas']} páginas"]
@@ -182,9 +189,14 @@ def ver(r: Rutas, pid: str) -> str:
                     val = (f"{val.get('valor')}" + (f" (faltan: {', '.join(val['faltan'])})" if val.get("faltan") else "")
                            + (f" (contados como normales: {', '.join(val['contados_como_normales'])})"
                               if val.get("contados_como_normales") else ""))
-                origen = f" [p{x['pagina']}]" if x["pagina"] and x["pagina"] != "calculado" else ""
+                origen = f" [{_origen(x['pagina'], 'p')}]" if x["pagina"] and x["pagina"] != "calculado" else ""
                 nota = f" — {x['nota']}" if x["nota"] else ""
                 out.append(f"- {v.nombre}: {val}{origen}{nota}")
+    if tqts:
+        out.append("\n## Paraclínica de cada TQT (planilla del médico)")
+        for n, x in tqts.items():
+            out.append(f"- TQT nº {n} ({x['fecha'] or 'sin fecha'}): "
+                       + ", ".join(f"{k} {v:g}" for k, v in x.items() if k != "fecha"))
     out.append(f"\nSin cargar ({len(faltan)}): {', '.join(faltan) if faltan else 'ninguna'}")
     return "\n".join(out)
 
@@ -243,7 +255,7 @@ def tabla(r: Rutas, pacientes: list[str] | str | None, variables: list[str] | st
             v = int(v)
         txt = str(v).replace("|", "/").replace("\n", " ")
         if con_pagina and x.get("pagina") and x["pagina"] != "calculado":
-            txt += f" (p. {x['pagina']})"
+            txt += f" ({_origen(x['pagina'], 'p. ')})"
         return txt
 
     repetidos = {v.nombre for v in vs if sum(w.nombre == v.nombre for w in vs) > 1}
@@ -268,10 +280,11 @@ def guardar(r: Rutas, pid: str, datos: dict) -> dict:
     Guarda lo válido y devuelve los errores para corregir."""
     pid = norm_id(pid)
     d = cargar(r.diccionario)
-    ok, errores = [], {}
+    ok, errores, conservadas = [], {}, []
     con = db.conectar(r)
     try:
         _paciente(con, pid)
+        previos = db.valores_de(con, pid)
         for clave, entrada in datos.items():
             v = d.por_clave.get(clave)
             if v is None:
@@ -289,6 +302,9 @@ def guardar(r: Rutas, pid: str, datos: dict) -> dict:
             if valor != NO_CONSTA and not pagina:
                 errores[clave] = "Falta 'pagina' de origen (obligatoria salvo para no_consta)."
                 continue
+            if valor == NO_CONSTA and not pagina and (previos.get((v.bloque, v.nombre)) or {}).get("pagina") == "planilla":
+                conservadas.append(clave)  # no está en la historia, pero sí en la planilla del médico
+                continue
             db.guardar_valor(con, pid, v.bloque, v.nombre, valor, pagina, entrada.get("nota"))
             ok.append(clave)
         if ok:
@@ -296,7 +312,10 @@ def guardar(r: Rutas, pid: str, datos: dict) -> dict:
         con.commit()
     finally:
         con.close()
-    return {"guardadas": len(ok), "errores": errores}
+    res = {"guardadas": len(ok), "errores": errores}
+    if conservadas:
+        res["se_conserva_el_valor_de_la_planilla"] = conservadas
+    return res
 
 
 def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
@@ -415,6 +434,8 @@ def exportar(r: Rutas) -> list[str]:
         ps = [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
         todos = {p: db.valores_de(con, p) for p in ps}
         info = {f["id"]: dict(f) for f in con.execute("SELECT * FROM pacientes")}
+        filas_planilla = [tuple(f) for f in con.execute(
+            "SELECT paciente, momento, numero, fecha, examen, valor FROM paraclinicas ORDER BY 1, 2, 3, 5")]
     finally:
         con.close()
 
@@ -458,6 +479,15 @@ def exportar(r: Rutas) -> list[str]:
     cal.append(["paciente", "estado", "anonimizacion", "paginas", "nota"])
     for p in ps:
         cal.append([f"Paciente {p}", info[p]["estado"], info[p]["anonimizacion"], info[p]["paginas"], info[p]["nota"]])
+    if filas_planilla:  # una fila por paciente y momento: acá están todas las TQT, no solo la usada en 'datos'
+        examenes = list(dict.fromkeys(f[4] for f in filas_planilla))
+        pc = wb.create_sheet("paraclinicas")
+        pc.append(["paciente", "momento", "numero_tqt", "fecha"] + examenes)
+        juntas: dict = {}
+        for p, m, n, f, ex, val in filas_planilla:
+            juntas.setdefault((p, m, n, f), {})[ex] = val
+        for (p, m, n, f), v in juntas.items():
+            pc.append([f"Paciente {p}", m, n or None, date.fromisoformat(f) if f else None] + [v.get(e) for e in examenes])
     for ws in wb.worksheets:
         for c in ws[1]:
             c.font = Font(bold=True)

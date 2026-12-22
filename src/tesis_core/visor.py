@@ -42,6 +42,18 @@ def _complicaciones(vals: dict, bloque: str) -> list[str]:
     return sorted(out)
 
 
+def _bloques_tqt(d, tqts: dict) -> list[dict]:
+    """Secciones de solo lectura para los pacientes con más de una TQT en la planilla."""
+    out = []
+    for n in sorted({n for x in tqts.values() for n in x}):
+        variables = [{"clave": f"tqt_{n}.fecha", "nombre": "fecha", "tipo": "calculado"}]
+        variables += [{"clave": f"tqt_{n}.{v.nombre}", "nombre": v.nombre, "tipo": "calculado", "unidad": v.unidad}
+                      for v in d.variables() if v.bloque == "paraclinica_tqt"]
+        out.append({"id": f"tqt_{n}", "titulo": f"Paraclínica de la TQT nº {n} (pacientes con más de una)",
+                    "variables": [{"unidad": None, "nota": None, "valores": [], "rango": None, **v} for v in variables]})
+    return out
+
+
 def datos_visor(r: Rutas) -> dict:
     d = cargar(r.diccionario)
     variables = d.variables()
@@ -50,6 +62,8 @@ def datos_visor(r: Rutas) -> dict:
     try:
         info = [dict(f) for f in con.execute("SELECT id, paginas, estado, anonimizacion, nota FROM pacientes ORDER BY id")]
         todos = {p["id"]: db.valores_de(con, p["id"]) for p in info}
+        from .paraclinicas import otras_tqt
+        tqts = otras_tqt(con)
     finally:
         con.close()
 
@@ -78,6 +92,9 @@ def datos_visor(r: Rutas) -> dict:
                 item["nota"] = ("Contados como normales (sin dato): "
                                 + ", ".join(x["valor"]["contados_como_normales"]))
             detalle[v.clave] = item
+        for n, x in tqts.get(p["id"], {}).items():
+            for ex, valor in x.items():
+                detalle[f"tqt_{n}.{ex}"] = {"valor": valor, "pagina": "planilla", "nota": None}
         pacientes.append({
             "id": p["id"], "estado": p["estado"], "anonimizacion": p["anonimizacion"], "paginas": p["paginas"],
             "nota": p["nota"],
@@ -100,7 +117,7 @@ def datos_visor(r: Rutas) -> dict:
         "bloques": [{"id": b["id"], "titulo": b["titulo"],
                      "variables": [{"clave": v.clave, "nombre": v.nombre, "tipo": v.tipo, "unidad": v.unidad,
                                     "nota": v.nota, "valores": v.valores, "rango": v.rango}
-                                   for v in b["variables"]]} for b in d.bloques],
+                                   for v in b["variables"]]} for b in d.bloques] + _bloques_tqt(d, tqts),
         "pacientes": pacientes,
     }
 

@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("importar", help="Copia los PDF de una carpeta (o un PDF) a originales e ingresa los nuevos")
     p.add_argument("origen")
     p.add_argument("--motor", choices=["rapido", "docling"], default="rapido")
+    p = sub.add_parser("paraclinicas", help="Suma los valores del Excel de paraclínicas a cada paciente")
+    p.add_argument("archivo", nargs="?", help="Excel a traer (por defecto, el que esté en originales)")
+    p.add_argument("--sin-momento", choices=["ingreso", "tqt", "ingreso_primero", "tqt_primero"],
+                   help="De cuándo son los valores que la planilla no aclara")
     p = sub.add_parser("pacientes", help="Lista pacientes y su estado")
     p.add_argument("--estado", choices=["pendiente", "en_proceso", "completo"])
     p = sub.add_parser("mapa", help="Índice de páginas de un paciente")
@@ -88,6 +92,12 @@ def main(argv: list[str] | None = None) -> int:
             for x in res["pacientes"]:
                 print(f"Paciente {x['paciente']}: {x.get('paginas')} páginas, anonimización {x.get('anonimizacion')}"
                       + (" (ya estaba ingresado)" if x.get("resultado") else ""))
+        elif a.cmd == "paraclinicas":
+            from . import paraclinicas as pc
+            inicializar(r)
+            if a.archivo:
+                pc.traer(r, Path(a.archivo))
+            print(json.dumps(pc.cargar(r, a.sin_momento), ensure_ascii=False, indent=2))
         elif a.cmd == "pacientes":
             for x in s.pacientes(r, a.estado):
                 print(f"Paciente {x['id']}  {x['estado']:<11} {x['paginas']:>4} págs  "

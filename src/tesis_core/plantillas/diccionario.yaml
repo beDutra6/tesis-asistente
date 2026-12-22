@@ -6,7 +6,7 @@
 #        fecha (fecha real; se guarda como AAAA-MM-DD). Al lado de cada conteo de días va la fecha del evento.
 # Cualquier variable acepta el valor "no_consta".
 
-version: 3
+version: 4
 
 reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
@@ -97,6 +97,30 @@ bloques:
       anticoagulacion_detalle: {tipo: texto}
       antiagregacion: {tipo: estado}
       antiagregacion_detalle: {tipo: texto}
+
+  - id: paraclinica_ingreso
+    titulo: Paraclínica al ingreso (planilla del médico)
+    desde: 4
+    variables:
+      hemoglobina: {tipo: decimal, unidad: g/dL, rango: [2, 25]}
+      leucocitos: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 200]}
+      plaquetas: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 2000]}
+      creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20]}
+      bilirrubina: {tipo: decimal, unidad: mg/dL, rango: [0, 50], nota: "bilirrubina total"}
+      tp: {tipo: decimal, unidad: "%", rango: [1, 200], nota: "tiempo de protrombina, en porcentaje"}
+      inr: {tipo: decimal, rango: [0.5, 15]}
+
+  - id: paraclinica_tqt
+    titulo: Paraclínica el día de la TQT (planilla del médico)
+    desde: 4
+    variables:
+      hemoglobina: {tipo: decimal, unidad: g/dL, rango: [2, 25]}
+      leucocitos: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 200]}
+      plaquetas: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 2000]}
+      creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20]}
+      bilirrubina: {tipo: decimal, unidad: mg/dL, rango: [0, 50], nota: "bilirrubina total"}
+      tp: {tipo: decimal, unidad: "%", rango: [1, 200], nota: "tiempo de protrombina, en porcentaje"}
+      inr: {tipo: decimal, rango: [0.5, 15]}
 
   - id: procedimiento
     titulo: Procedimiento

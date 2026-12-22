@@ -43,6 +43,15 @@ CREATE TABLE IF NOT EXISTS ediciones (       -- cambios hechos a mano desde la p
     despues  TEXT NOT NULL,                  -- JSON {valor, pagina, nota}
     fecha    TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS paraclinicas (    -- todas las filas de la planilla del médico; un paciente puede tener varias TQT
+    paciente TEXT NOT NULL REFERENCES pacientes(id),
+    momento  TEXT NOT NULL,                  -- ingreso | tqt
+    numero   INTEGER NOT NULL,               -- nº de TQT (1, 2, ...); 0 = ingreso
+    fecha    TEXT,                           -- AAAA-MM-DD
+    examen   TEXT NOT NULL,
+    valor    REAL NOT NULL,
+    PRIMARY KEY (paciente, momento, numero, examen)
+);
 DROP VIEW IF EXISTS datos;
 CREATE VIEW datos AS
     SELECT paciente, bloque, variable, bloque || '.' || variable AS clave,

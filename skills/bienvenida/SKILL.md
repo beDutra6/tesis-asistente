@@ -29,7 +29,9 @@ Decile, tal cual o con tus palabras:
 - "Si un paciente tiene más de un PDF (por ejemplo, la descripción operatoria aparte), dejalos con el mismo
   nombre y agregale algo entre paréntesis al segundo, por ejemplo `Pérez (DO)`. O ponelos juntos en una
   carpetita con el nombre del paciente. Yo los uno solo."
-- "Si tenés una planilla o registro tuyo para comparar, poné un nombre que empiece con **Registro**: lo guardo
+- "Si tenés un Excel con las paraclínicas de cada paciente (Hb, plaquetas, creatininemia…), dejalo en la misma
+  carpeta. El programa saca los valores en tu computadora y a mí no me llegan los nombres ni las cédulas."
+- "Si tenés un PDF o registro tuyo para comparar, poné un nombre que empiece con **Registro**: lo guardo
   aparte y no lo mezclo con las historias."
 - "Avisame cuando termines."
 Si en algún momento te dice en qué carpeta tiene los PDF (por ejemplo "están en Descargas"), no hace falta que

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from mcp.server import MCPServer
 
+from . import paraclinicas as pc
 from . import servicio as s
 from .ingesta import abrir_carpeta, buscar_numero, estado_general, importar, ingestar
 from .vault import inicializar, rutas
@@ -132,7 +133,12 @@ def ingestar_historias(motor: str = "rapido", rehacer: bool = False) -> str:
     motor: 'rapido' (texto digital) o 'docling' (tablas / escaneados, más lento)."""
     r = _r()
     inicializar(r)
-    return _ok(ingestar, r, None, motor, rehacer, lambda *_: None)
+
+    def _ingestar():
+        pacientes = ingestar(r, None, motor, rehacer, lambda *_: None)
+        planilla = pc.cargar_si_hay(r)
+        return {"pacientes": pacientes, "planilla_de_paraclinicas": planilla} if planilla else pacientes
+    return _ok(_ingestar)
 
 
 @app.tool()
@@ -140,11 +146,34 @@ def importar_historias(carpeta: str, motor: str = "rapido") -> str:
     """Trae las historias de un paciente (o de varios) e ingresa las nuevas, todo en un paso: crea el Vault si
     falta, copia los PDF de `carpeta` (una carpeta o un PDF) a la carpeta privada, los anonimiza y los carga.
     Varios PDF del mismo paciente se unen solos (subcarpeta propia o mismo nombre con una parte entre
-    paréntesis, como "Historia (DO).pdf"). Los archivos que empiezan con "Registro" se guardan como referencia
-    y no se ingresan. Devuelve el número de cada paciente y el estado de su anonimización, sin datos personales."""
+    paréntesis, como "Historia (DO).pdf"). Los PDF que empiezan con "Registro" se guardan como referencia
+    y no se ingresan. Si hay un Excel de paraclínicas, también lo suma. Devuelve el número de cada paciente y el estado de su anonimización, sin datos personales."""
     r = _r()
     inicializar(r)
-    return _ok(importar, r, Path(carpeta), motor, lambda *_: None)
+
+    def _importar():
+        res = importar(r, Path(carpeta), motor, lambda *_: None)
+        planilla = pc.cargar_si_hay(r)
+        return {**res, "planilla_de_paraclinicas": planilla} if planilla else res
+    return _ok(_importar)
+
+
+@app.tool()
+def cargar_paraclinicas(archivo: str | None = None, valores_sin_momento: str | None = None) -> str:
+    """Lee el Excel de paraclínicas del médico (Hb, leucocitos, plaquetas, creatininemia, BT, TP, INR; al ingreso y
+    el día de la TQT) y suma los valores a cada paciente. La planilla tiene nombres y cédulas: se lee solo en la
+    computadora y acá llegan únicamente números de paciente y valores. Nunca abrir el Excel de otra forma.
+    archivo: solo si el médico dijo dónde está; si ya la dejó en la carpeta de historias, no hace falta.
+    valores_sin_momento: solo si el resultado trae `falta_saber_el_momento`, y con lo que contestó el médico:
+    ingreso | tqt (un solo juego de valores) | ingreso_primero | tqt_primero (dos juegos). Queda recordado."""
+    r = _r()
+    inicializar(r)
+
+    def _cargar():
+        if archivo:
+            pc.traer(r, Path(archivo))
+        return pc.cargar(r, valores_sin_momento)
+    return _ok(_cargar)
 
 
 @app.tool()
@@ -384,7 +413,8 @@ def reporte_calidad() -> str:
 @app.tool()
 def consultar_sql(sql: str) -> str:
     """SQL de solo lectura. Vista principal: datos(paciente, bloque, variable, clave, valor, pagina, nota).
-    También: pacientes(id, paginas, estado, anonimizacion, nota). Ej.:
+    También: pacientes(id, paginas, estado, anonimizacion, nota) y paraclinicas(paciente, momento, numero, fecha,
+    examen, valor), con todas las filas de la planilla del médico (numero = nº de TQT; un paciente puede tener varias). Ej.:
     SELECT valor, count(*) FROM datos WHERE clave='complicaciones_procedimiento.hemorragia' GROUP BY valor"""
     return _ok(s.consultar, _r(), sql)
 

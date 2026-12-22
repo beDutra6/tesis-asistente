@@ -66,6 +66,14 @@ tesis exportar                  # exportes/dataset.xlsx, dataset.json, resumenes
 - **Referencias** (por ejemplo, un registro de complicaciones hecho a mano para comparar): no se ingresan si
   están en `originales/referencias/` o si su nombre empieza con "Registro".
 
+### Planilla de paraclínicas (Excel)
+
+`tesis paraclinicas` (o la herramienta `cargar_paraclinicas`) lee los `.xlsx` de `originales/` con Hb, leucocitos,
+plaquetas, creatininemia, BT, TP e INR, al ingreso y el día de la TQT. Une cada fila con su paciente por la
+cédula, en la computadora, y al Vault pasan solo los números. Reconoce los dos momentos por títulos, columnas,
+hojas, renglones o fechas; si no puede saberlo, pregunta. No pisa lo leído de la historia ni lo corregido a mano.
+Se vuelve a aplicar sola al ingresar historias nuevas.
+
 El MCP (`tesis-mcp`) expone las mismas operaciones como herramientas.
 
 ## Desarrollo

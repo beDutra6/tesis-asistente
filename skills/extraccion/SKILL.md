@@ -1,6 +1,6 @@
 ---
 name: extraccion-historias
-description: Extraer las variables de la monografía de las historias clínicas, un paciente a la vez, haciendo antes todo lo necesario (preparar, cargar y anonimizar los PDF). Usar cuando el usuario pida extraer, cargar, completar o revisar datos de pacientes ("extraé los datos del paciente 5", "extraé a Pérez", "seguí con los pendientes", "cargá las historias nuevas").
+description: Extraer las variables de la monografía de las historias clínicas, un paciente a la vez, haciendo antes todo lo necesario (preparar, cargar y anonimizar los PDF). Usar cuando el usuario pida extraer, cargar, completar o revisar datos de pacientes, o sumar su planilla de Excel con las paraclínicas ("extraé los datos del paciente 5", "extraé a Pérez", "seguí con los pendientes", "cargá las historias nuevas", "cargá la planilla de laboratorio").
 ---
 
 # Extracción de variables de historias clínicas
@@ -15,6 +15,7 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 1. `estado_inicial`.
    - Si no está configurado → seguí el skill `bienvenida` y volvé acá cuando haya historias cargadas.
    - Si hay `historias_sin_cargar` → `ingestar_historias` y contale en una línea qué pacientes nuevos hay.
+   - Si `planilla_de_paraclinicas` es `sin_cargar` o `formato_no_legible` → sección "Planilla de paraclínicas".
    - Si te dijo en qué carpeta están los PDF → `importar_historias` con esa carpeta (no repitas la ruta).
 2. ¿Qué paciente? Si dijo un número, usalo ("5" = 001… con tres cifras: 005). Si dijo un nombre o un
    archivo, usá `numero_de_paciente` y desde ahí hablá solo de "Paciente 00N", sin repetir el nombre.
@@ -45,6 +46,38 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    - Si hay errores de validación, corregí y volvé a guardar solo esas variables.
 6. Al terminar todos los bloques: `marcar_paciente` → `completo` (calcula APACHE II, SOFA, PaFi e IMC).
    Si algo quedó dudoso, poné la duda en `nota` del paciente.
+
+## Planilla de paraclínicas (Excel del médico)
+El médico tiene un Excel con Hb, leucocitos, plaquetas, creatininemia, BT, TP e INR de cada paciente, al ingreso
+y el día de la TQT. **Sí se puede cargar**: `cargar_paraclinicas` lo lee en su computadora, une cada fila con su
+paciente y a vos te llegan solo números. Nunca abras el Excel de otra forma ni le pidas que te lo adjunte o te
+copie filas: tiene nombres y cédulas.
+1. Si ya lo dejó en la carpeta de historias, llamala sin nada. Si dijo que está en otro lado, pasá `archivo`.
+   Al cargar historias nuevas se suma sola.
+2. Contale en dos o tres líneas: a cuántos pacientes les cargó valores y qué falta.
+   - `falta_saber_el_momento`: preguntale si esos valores son del ingreso o de la TQT (o cuáles van primero) y
+     volvé a cargar con su respuesta. No lo supongas.
+   - `filas_sin_paciente` y `no_cargados`: decile la hoja y la fila, y el motivo en simple. Lo corrige en su Excel,
+     lo guarda y se vuelve a cargar. Si el motivo es que no coincide con ninguna historia, puede ser que esa
+     historia todavía no esté cargada.
+   - Cada fila se une a su historia solo por la cédula. `filas_que_podrian_ser_de`: esa fila tiene una cédula casi
+     igual a la de ese paciente. Pedile que la revise en su Excel; no la des por buena.
+   - `fechas_a_corregir`: esa fila tiene una fecha imposible (casi siempre, el año mal escrito). Que la corrija en su
+     Excel, lo guarde y se vuelve a cargar.
+   - `pacientes_con_varias_tqt`: quedan cargadas todas las TQT de cada uno, con su fecha. En las variables y puntajes
+     va una sola. Si `elegida_por` dice que hay que confirmarla, preguntale cuál es la TQT del estudio: al cargar
+     esa fecha en `pre_tqt.fecha_tqt` y volver a cargar la planilla, se usa esa. No lo decidas vos.
+     `con_ingreso_propio`: esa TQT trae además sus propios valores de ingreso; si es la elegida, se usan esos.
+   - `distintos_a_lo_ya_cargado`: quedó lo de la historia. Mostrale una tabla breve (paciente, dato, planilla,
+     historia y página) y preguntale cuál vale. Recordá que APACHE II y SOFA usan el peor valor del período, que
+     puede no ser el de la planilla.
+   - `formato_no_legible`: que lo abra en Excel y use Guardar como → Libro de Excel (.xlsx), en la misma carpeta.
+   - Una hoja no reconocida: decile que quien le instaló el asistente tiene que ajustar la lectura.
+3. Los valores quedan en `paraclinica_ingreso` y `paraclinica_tqt`. Además completan, solo si estaban vacíos,
+   componentes de APACHE II, SOFA y datos previos a la TQT; ahí el origen dice "planilla" en vez de una página.
+4. Al extraer una historia, no busques los datos de esos dos bloques ni los cargues como `no_consta`: salen de la
+   planilla. Los componentes de APACHE II y SOFA sí buscalos: si la historia trae el peor valor del período, ese
+   reemplaza al de la planilla.
 
 ## Reglas de extracción
 - **No inventes.** Ausencia de registro = `no_consta`. `no` solo si dice explícitamente que no ocurrió.

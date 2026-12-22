@@ -213,7 +213,9 @@ def completos_con_faltantes(r: Rutas) -> dict[str, list[str]]:
     agregó después de extraerlos, a mano o con una actualización del plugin)."""
     if not r.db.exists():
         return {}
-    claves = [x.clave for x in cargar(r.diccionario).variables() if x.tipo != "calculado"]
+    from .paraclinicas import BLOQUES  # esos datos vienen de la planilla, no de volver a leer la historia
+    claves = [x.clave for x in cargar(r.diccionario).variables()
+              if x.tipo != "calculado" and x.bloque not in BLOQUES.values()]
     con = db.conectar(r)
     try:
         out = {}

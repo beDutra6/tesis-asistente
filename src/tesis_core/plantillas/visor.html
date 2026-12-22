@@ -385,6 +385,7 @@ function pintarBloques() {
           el("td", {title: v.nota || null}, etiqueta(v.nombre)),
           el("td", {}, vista(x.valor, x.faltan), unidad, x.nota ? el("span", {class: "nota"}, x.nota) : null),
           el("td", {class: "pag"}, x.pagina === "calculado" ? "calculado" : x.pagina === "manual" ? "a mano"
+            : x.pagina === "planilla" ? "planilla"
             : x.pagina ? "pág. " + x.pagina : "", puede ? el("span", {class: "lapiz"}, " ✎") : null));
       }))));
   }).filter(Boolean));
@@ -421,7 +422,7 @@ function filaEditor(p, v, x) {
     leer = () => sinDato.checked ? NC : (campo.value.trim() === "" ? null : campo.value.trim());
     control = el("div", {class: "opciones"}, campo, el("label", {}, sinDato, "Sin dato (no consta)"));
   }
-  const pag = el("input", {type: "text", placeholder: "pág.", value: x.pagina && !["calculado", "manual"].includes(x.pagina) ? x.pagina : "",
+  const pag = el("input", {type: "text", placeholder: "pág.", value: x.pagina && !["calculado", "manual", "planilla"].includes(x.pagina) ? x.pagina : "",
     style: "width:70px", title: "Página de la historia de donde sale el dato (opcional)"});
   const nota = el("input", {type: "text", placeholder: "Nota (opcional)", value: (x.nota || "").replace(" · " + MARCA, "").replace(MARCA, ""),
     style: "flex:1;min-width:120px"});
