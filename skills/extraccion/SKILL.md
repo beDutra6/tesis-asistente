@@ -44,7 +44,7 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    `{"bloque.variable": {"valor": ..., "pagina": "34", "nota": "opcional"}}`
    - Sin dato en la historia: `{"valor": "no_consta"}`.
    - Si hay errores de validación, corregí y volvé a guardar solo esas variables.
-6. Al terminar todos los bloques: `marcar_paciente` → `completo` (calcula APACHE II, SOFA, PaFi e IMC).
+6. Al terminar todos los bloques: `marcar_paciente` → `completo` (calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC).
    Si algo quedó dudoso, poné la duda en `nota` del paciente.
 
 ## Planilla de paraclínicas (Excel del médico)
@@ -69,14 +69,14 @@ copie filas: tiene nombres y cédulas.
      esa fecha en `pre_tqt.fecha_tqt` y volver a cargar la planilla, se usa esa. No lo decidas vos.
      `con_ingreso_propio`: esa TQT trae además sus propios valores de ingreso; si es la elegida, se usan esos.
    - `distintos_a_lo_ya_cargado`: quedó lo de la historia. Mostrale una tabla breve (paciente, dato, planilla,
-     historia y página) y preguntale cuál vale. Recordá que APACHE II y SOFA usan el peor valor del período, que
+     historia y página) y preguntale cuál vale. Recordá que los puntajes usan el peor valor del período, que
      puede no ser el de la planilla.
    - `formato_no_legible`: que lo abra en Excel y use Guardar como → Libro de Excel (.xlsx), en la misma carpeta.
    - Una hoja no reconocida: decile que quien le instaló el asistente tiene que ajustar la lectura.
 3. Los valores quedan en `paraclinica_ingreso` y `paraclinica_tqt`. Además completan, solo si estaban vacíos,
-   componentes de APACHE II, SOFA y datos previos a la TQT; ahí el origen dice "planilla" en vez de una página.
+   componentes de APACHE II, SAPS 3, SOFA (sirven también para SOFA 2) y datos previos a la TQT; ahí el origen dice "planilla" en vez de una página.
 4. Al extraer una historia, no busques los datos de esos dos bloques ni los cargues como `no_consta`: salen de la
-   planilla. Los componentes de APACHE II y SOFA sí buscalos: si la historia trae el peor valor del período, ese
+   planilla. Los componentes de los puntajes sí buscalos: si la historia trae el peor valor del período, ese
    reemplaza al de la planilla.
 
 ## Reglas de extracción
@@ -84,6 +84,14 @@ copie filas: tiene nombres y cédulas.
 - **Página siempre.** Cada valor con la página donde lo leíste.
 - **APACHE II:** peores valores de las primeras 24 h en UCI (día 0–1). Peor = el que más se aleja de lo normal.
 - **SOFA:** peores valores de las 24 h previas a la TQT.
+- **SOFA 2:** usa los componentes de SOFA, que no se cargan dos veces, más los del bloque `sofa_2`. Si estaba sedado,
+  buscá el último Glasgow antes de la sedación. Los umbrales son otros: no traduzcas un puntaje al otro.
+- **SAPS 3:** al ingreso a UCI, con los valores de la hora anterior o posterior (no los de 24 h de APACHE II). Los
+  motivos de ingreso y las comorbilidades se suman: cargá todos los que correspondan. Sin edad, tipo de ingreso,
+  situación quirúrgica o motivo queda "incompleto". Los valores de la planilla son del día del ingreso: si la
+  historia trae el de esa hora, vale ese.
+- **Pacientes ya extraídos** antes de tener estos dos puntajes: `pacientes_sin_variable` dice a quién le falta;
+  ofrecé completar solo esos bloques.
 - **No calcules puntajes vos.** Cargá los componentes; el programa calcula.
 - **Puntaje anotado por el equipo:** si la historia trae el APACHE II (o el SOFA) ya calculado, cargalo en
   `apache_ii_registrado` (o `sofa_registrado`) con su página. Algunas historias traen la ficha de APACHE II

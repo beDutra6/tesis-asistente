@@ -55,8 +55,10 @@ _PARTICULAS = {"los", "las", "del", "van", "von", "dos"}
 
 # Componentes de los puntajes y datos previos a la TQT que se completan con la planilla SOLO si están vacíos.
 DESTINOS = {
-    ("ingreso", "creatinina"): ["apache_ii.creatinina"],
-    ("ingreso", "leucocitos"): ["apache_ii.leucocitos"],
+    ("ingreso", "creatinina"): ["apache_ii.creatinina", "saps_3.creatinina"],
+    ("ingreso", "leucocitos"): ["apache_ii.leucocitos", "saps_3.leucocitos"],
+    ("ingreso", "plaquetas"): ["saps_3.plaquetas"],
+    ("ingreso", "bilirrubina"): ["saps_3.bilirrubina"],
     ("tqt", "hemoglobina"): ["pre_tqt.hemoglobina"],
     ("tqt", "plaquetas"): ["pre_tqt.plaquetas", "sofa.plaquetas"],
     ("tqt", "inr"): ["pre_tqt.inr"],

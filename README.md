@@ -2,7 +2,7 @@
 
 Vault local para una monografía de Medicina Intensiva (traqueostomía percutánea guiada por FBC, 63 casos).
 Convierte historias clínicas en PDF a texto **anonimizado**, permite que una IA extraiga variables con página de
-origen, calcula APACHE II / SOFA / PaFi / IMC y exporta un dataset. Funciona con cualquier IA: CLI + archivos,
+origen, calcula APACHE II / SAPS 3 / SOFA / SOFA 2 / PaFi / IMC y exporta un dataset. Funciona con cualquier IA: CLI + archivos,
 y un plugin de Claude (MCP + skills) arriba.
 
 ## Carpetas

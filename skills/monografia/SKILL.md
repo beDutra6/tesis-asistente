@@ -22,6 +22,8 @@ description: Analizar los datos y redactar la monografía siguiendo la guía y l
   "no consta" hay en cada variable.
 - Desenlaces que requieren seguimiento (ej. complicaciones tardías): el denominador son los pacientes con
   seguimiento registrado, no el total; separá confirmados, sospechados y sin seguimiento.
+- SAPS 3 y SOFA 2: citá Moreno 2005 y Ranzani 2025, aclará cuántos pacientes tienen SAPS 3 completo y qué se contó como
+  normal, y no mezcles SOFA con SOFA 2 en un mismo análisis.
 - Si APACHE II está incompleto, informá con cuántos pacientes se calculó. En SOFA, lo que faltaba se contó como normal
   (figura en "contados como normales"): decilo en métodos y en cuántos pacientes pasó; si se usa el puntaje anotado
   por el equipo, decí cuántos son calculados y cuántos registrados.

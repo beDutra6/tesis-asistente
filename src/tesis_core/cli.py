@@ -61,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("paciente")
     p.add_argument("estado", choices=["pendiente", "en_proceso", "completo"])
     p.add_argument("--nota")
-    p = sub.add_parser("calcular", help="Calcula APACHE II, SOFA, PaFi e IMC")
+    p = sub.add_parser("calcular", help="Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC")
     p.add_argument("paciente", nargs="?")
     sub.add_parser("reporte", help="Reporte de calidad de todos los pacientes")
     p = sub.add_parser("consultar", help="Consulta SQL de solo lectura (vista 'datos')")
@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             print(s.marcar(r, a.paciente, a.estado, a.nota))
         elif a.cmd == "calcular":
             for x in s.calcular(r, a.paciente):
-                print(f"Paciente {x['paciente']}: APACHE II {x['apache_ii']} · SOFA {x['sofa']} · "
+                print(f"Paciente {x['paciente']}: APACHE II {x['apache_ii']} · SAPS 3 {x['saps_3']} · SOFA {x['sofa']} · SOFA 2 {x['sofa_2']} · "
                       f"PaFi {x['pafi']} · IMC {x['imc']}")
         elif a.cmd == "reporte":
             print(s.reporte(r))

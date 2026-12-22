@@ -400,7 +400,7 @@ def marcar_paciente(paciente: str, estado: str, nota: str | None = None) -> str:
 
 @app.tool()
 def calcular_puntajes(paciente: str | None = None) -> str:
-    """Calcula APACHE II, SOFA, PaFi e IMC desde los componentes (de un paciente o de todos)."""
+    """Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC desde los componentes (de un paciente o de todos)."""
     return _ok(s.calcular, _r(), paciente)
 
 

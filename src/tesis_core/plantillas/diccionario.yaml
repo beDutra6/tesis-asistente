@@ -6,16 +6,16 @@
 #        fecha (fecha real; se guarda como AAAA-MM-DD). Al lado de cada conteo de días va la fecha del evento.
 # Cualquier variable acepta el valor "no_consta".
 
-version: 4
+version: 5
 
 reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
   - En complicaciones, "no" solo si la historia dice explícitamente que no ocurrió. La ausencia de registro es "no_consta".
   - Cada valor se guarda con la página de origen.
   - Fechas reales; los días entre eventos se calculan con el día relativo (día 0 = ingreso a UCI).
-  - APACHE II, SOFA, PaFi e IMC los calcula el programa a partir de sus componentes.
+  - APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC los calcula el programa a partir de sus componentes.
   - Identificador de paciente de 3 dígitos (001–063); en texto se escribe "Paciente 001".
-  - No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, APACHE II, PaFi, PEEP, FiO2, INR, IMC, HTA, EPOC, PAM, FC, FR).
+  - No inventar siglas. Solo siglas médicas establecidas (UCI, VM, IOT, FBC, ORL, TQT, SOFA, SOFA 2, APACHE II, SAPS 3, PaFi, PEEP, FiO2, SpO2, ECMO, INR, IMC, HTA, EPOC, PAM, PAS, FC, FR, NYHA, ACV).
 
 bloques:
 
@@ -74,6 +74,52 @@ bloques:
       diuresis_24h: {tipo: decimal, unidad: mL, rango: [0, 15000]}
       sofa: {tipo: calculado}
       sofa_registrado: {tipo: entero, rango: [0, 24], nota: "puntaje total que anotó el equipo de UCI en las 24 h previas a la TQT, si figura"}
+
+  - id: sofa_2
+    titulo: Datos propios de SOFA 2 (24 h previas a la TQT; el resto sale de los componentes de SOFA)
+    desde: 5
+    variables:
+      sedado: {tipo: estado, nota: "si recibía sedación en esas 24 h"}
+      glasgow_previo_sedacion: {tipo: entero, rango: [3, 15], nota: "último Glasgow anotado antes de la sedación; solo si estaba sedado"}
+      farmacos_delirio: {tipo: estado, nota: "recibía fármacos para tratar delirio"}
+      spo2_fio2: {tipo: decimal, rango: [50, 480], nota: "solo si no hay PaO2/FiO2 y la SpO2 es menor de 98%"}
+      ecmo: {tipo: categoria, valores: [sin_ecmo, respiratorio, cardiovascular], nota: "según para qué se indicó"}
+      otro_vasoactivo: {tipo: estado, nota: "vasopresor o inotrópico que no sea noradrenalina, adrenalina, dopamina ni dobutamina (vasopresina, milrinona, levosimendán), en infusión de 1 h o más"}
+      soporte_circulatorio_mecanico: {tipo: estado, nota: "balón de contrapulsación, asistencia ventricular u otro"}
+      oliguria: {tipo: categoria, valores: [sin_oliguria, menos_de_0_5_por_6_a_12_h, menos_de_0_5_por_12_h_o_mas, menos_de_0_3_por_24_h_o_anuria_12_h], nota: "en mL/kg/h; si no figura, se calcula con la diuresis de 24 h y el peso"}
+      dialisis: {tipo: estado, nota: "en plan de diálisis, incluso crónica o intermitente; no si fue solo por una causa no renal"}
+      criterios_de_dialisis: {tipo: estado, nota: "sin diálisis, pero con creatinina mayor de 1,2 u oliguria (menos de 0,3 mL/kg/h más de 6 h) y además potasio de 6 o más, o pH de 7,20 o menos con bicarbonato de 12 o menos"}
+      sofa_2: {tipo: calculado}
+
+  - id: saps_3
+    titulo: Componentes de SAPS 3 (ingreso a UCI; valores de la hora anterior o posterior)
+    desde: 5
+    variables:
+      comorbilidades: {tipo: lista, valores: [tratamiento_oncologico_o_inmunosupresor, insuficiencia_cardiaca_nyha_iv, cancer_hematologico, cirrosis, sida, cancer_metastasico, ninguna], nota: "tratamiento: quimioterapia, radioterapia, corticoides u otra inmunosupresión"}
+      dias_internado_antes: {tipo: entero, unidad: días, rango: [0, 1000], nota: "días en el hospital antes de entrar a UCI"}
+      procedencia: {tipo: categoria, valores: [block_quirurgico, emergencia, otra_uci, sala_u_otro], nota: "dónde estaba antes de entrar a UCI"}
+      vasoactivos_antes: {tipo: estado, nota: "recibió drogas vasoactivas antes de entrar a UCI"}
+      ingreso_programado: {tipo: estado}
+      situacion_quirurgica: {tipo: categoria, valores: [sin_cirugia, cirugia_programada, cirugia_urgente]}
+      sitio_de_cirugia: {tipo: categoria, valores: [trasplante, trauma, bypass_coronario_sin_valvula, neurocirugia_por_acv, otra, ninguna]}
+      motivos: {tipo: lista, valores: [arritmia, convulsiones, shock_hipovolemico_hemorragico, shock_hipovolemico_no_hemorragico, abdomen_agudo, otro_digestivo, alteracion_de_conciencia, shock_septico, shock_anafilactico_mixto_o_indefinido, falla_hepatica, deficit_focal, pancreatitis_grave, efecto_de_masa, otro], nota: "motivos de ingreso a UCI: todos los que correspondan. alteracion_de_conciencia: coma, estupor, confusión, agitación o delirio"}
+      infeccion_nosocomial: {tipo: estado, nota: "infección adquirida en el hospital, presente al ingreso"}
+      infeccion_respiratoria: {tipo: estado, nota: "neumonía, absceso u otra infección respiratoria baja, presente al ingreso"}
+      glasgow: {tipo: entero, rango: [3, 15], nota: "el más bajo; si estaba sedado, el estimado sin sedación"}
+      temperatura: {tipo: decimal, unidad: "°C", rango: [25, 45], nota: "la más alta"}
+      fc: {tipo: entero, unidad: lpm, rango: [0, 300], nota: "la más alta"}
+      pas: {tipo: decimal, unidad: mmHg, rango: [0, 300], nota: "presión arterial sistólica, la más baja"}
+      ventilacion_mecanica: {tipo: estado}
+      pao2_fio2: {tipo: decimal, unidad: mmHg, rango: [20, 700], nota: "si estaba en ventilación mecánica"}
+      pao2: {tipo: decimal, unidad: mmHg, rango: [20, 700], nota: "si no estaba en ventilación mecánica; la más baja"}
+      ph_arterial: {tipo: decimal, rango: [6.5, 8.0], nota: "el más bajo"}
+      creatinina: {tipo: decimal, unidad: mg/dL, rango: [0.1, 20], nota: "la más alta"}
+      bilirrubina: {tipo: decimal, unidad: mg/dL, rango: [0, 50], nota: "bilirrubina total, la más alta"}
+      leucocitos: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 200], nota: "los más altos"}
+      plaquetas: {tipo: decimal, unidad: "x10^3/µL", rango: [0, 2000], nota: "las más bajas"}
+      saps_3: {tipo: calculado}
+      saps_3_mortalidad: {tipo: calculado, unidad: "%", nota: "mortalidad hospitalaria esperada, ecuación global"}
+      saps_3_mortalidad_sudamerica: {tipo: calculado, unidad: "%", nota: "mortalidad hospitalaria esperada, ecuación para América Central y del Sur"}
 
   - id: pre_tqt
     titulo: Situación previa a la traqueostomía

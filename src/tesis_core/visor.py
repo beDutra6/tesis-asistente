@@ -102,6 +102,7 @@ def datos_visor(r: Rutas) -> dict:
                 "edad": g("generales", "edad"), "sexo": g("generales", "sexo"),
                 "diagnostico": g("generales", "categoria_diagnostico"),
                 "apache_ii": apache, "apache_origen": apache_origen if _hay(apache) else None,
+                "saps_3": g("saps_3", "saps_3"), "sofa_2": g("sofa_2", "sofa_2"),
                 "sofa": sofa, "sofa_origen": sofa_origen if _hay(sofa) else None,
                 "dias_iot_tqt": g("pre_tqt", "dias_iot_hasta_tqt"),
                 "compl_procedimiento": _complicaciones(vals, "complicaciones_procedimiento"),
@@ -184,7 +185,7 @@ def editar(r: Rutas, pid: str, clave: str, valor, pagina=None, nota=None) -> dic
     from .bitacora import auto
     auto(r, f"Paciente {pid}: {clave} corregido a mano en la pantalla "
             f"({_plano(antes) if antes else 'vacío'} -> {_plano(despues)})", ambito="datos")
-    try:  # si cambió un componente, recalcula APACHE II / SOFA
+    try:  # si cambió un componente, recalcula los puntajes
         s.calcular(r, pid)
     except Exception:  # noqa: BLE001 - el valor ya quedó guardado; el cálculo se puede rehacer después
         pass

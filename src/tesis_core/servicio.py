@@ -352,6 +352,13 @@ def calcular(r: Rutas, pid: str | None = None) -> list[dict]:
                 calc[("apache_ii", "apache_ii")] = calculos.apache_ii(bloque("apache_ii"), gen.get("edad"))
             if "sofa.sofa" in d.por_clave:
                 calc[("sofa", "sofa")] = calculos.sofa(bloque("sofa"))
+            if "sofa_2.sofa_2" in d.por_clave:
+                calc[("sofa_2", "sofa_2")] = calculos.sofa_2(bloque("sofa"), bloque("sofa_2"), gen.get("peso"))
+            if "saps_3.saps_3" in d.por_clave:
+                saps = calc[("saps_3", "saps_3")] = calculos.saps_3(bloque("saps_3"), gen.get("edad"))
+                for var, region in (("saps_3_mortalidad", "global"), ("saps_3_mortalidad_sudamerica", "sudamerica")):
+                    if f"saps_3.{var}" in d.por_clave:
+                        calc[("saps_3", var)] = calculos.saps_3_mortalidad(saps["valor"], region)
             pre = bloque("pre_tqt")
             if "pre_tqt.pafi" in d.por_clave:
                 calc[("pre_tqt", "pafi")] = calculos.pafi(pre.get("pao2"), pre.get("fio2"))
@@ -363,7 +370,9 @@ def calcular(r: Rutas, pid: str | None = None) -> list[dict]:
                 db.guardar_valor(con, p, b, var, valor, "calculado", None)
             res.append({"paciente": p,
                         "apache_ii": calc.get(("apache_ii", "apache_ii"), {}).get("valor"),
+                        "saps_3": calc.get(("saps_3", "saps_3"), {}).get("valor"),
                         "sofa": calc.get(("sofa", "sofa"), {}).get("valor"),
+                        "sofa_2": calc.get(("sofa_2", "sofa_2"), {}).get("valor"),
                         "pafi": calc.get(("pre_tqt", "pafi")), "imc": calc.get(("generales", "imc"))})
         con.commit()
         return res
@@ -379,17 +388,15 @@ def reporte(r: Rutas) -> str:
     con = db.conectar(r)
     try:
         filas = con.execute("SELECT * FROM pacientes ORDER BY id").fetchall()
-        out = [f"{'Paciente':<9} {'estado':<11} {'anonim.':<14} {'cargadas':>9} {'no_consta':>9}  APACHE II  SOFA"]
+        out = [f"{'Paciente':<9} {'estado':<11} {'anonim.':<14} {'cargadas':>9} {'no_consta':>9}  APACHE II  SAPS 3      SOFA  SOFA 2"]
         for p in filas:
             vals = db.valores_de(con, p["id"])
             cargadas = sum(1 for v in cargables if (v.bloque, v.nombre) in vals)
             nc = sum(1 for v in cargables if vals.get((v.bloque, v.nombre), {}).get("valor") == NO_CONSTA)
-            ap = vals.get(("apache_ii", "apache_ii"), {}).get("valor") or {}
-            so = vals.get(("sofa", "sofa"), {}).get("valor") or {}
-            ap = ap.get("valor", "—") if isinstance(ap, dict) else ap
-            so = so.get("valor", "—") if isinstance(so, dict) else so
+            pun = [vals.get((k, k), {}).get("valor") or {} for k in ("apache_ii", "saps_3", "sofa", "sofa_2")]
+            ap, s3, so, s2 = (str(x.get("valor", "—") if isinstance(x, dict) else x) for x in pun)
             out.append(f"{p['id']:<9} {p['estado']:<11} {p['anonimizacion']:<14} "
-                       f"{cargadas:>4}/{len(cargables):<4} {nc:>9}  {str(ap):<10} {so}")
+                       f"{cargadas:>4}/{len(cargables):<4} {nc:>9}  {ap:<10} {s3:<11} {so:<5} {s2}")
         n = len(filas)
         out.append(f"\nTotal: {n} pacientes · completos: {sum(p['estado'] == 'completo' for p in filas)} · "
                    f"anonimización a revisar: {sum(p['anonimizacion'] != 'ok' for p in filas)}")

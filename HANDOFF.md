@@ -59,6 +59,7 @@ Todo construido y probado **solo con historias ficticias** (`tests/ficticias.py`
 | Anonimización | `anonimizar.py`, `plantillas/anonimizacion.yaml` | OK con ficticias — **sin probar con Geo Salud real** |
 | Ingesta | `ingesta.py` | OK (pypdfium2). Docling **sin probar** |
 | APACHE II, SOFA, PaFi, IMC | `calculos.py` | OK, verificado con casos calculados a mano |
+| SAPS 3, SOFA 2 (0.5.0) | `calculos.py` | Tablas tomadas de los artículos originales; probado con casos inventados. SAPS 3: `otro_digestivo` suma 3 (tabla 2 del artículo; otra calculadora pone 0), y venir de block quirúrgico suma 0 (el artículo no lo lista): a confirmar con el médico |
 | Operaciones (mapa, leer, buscar, guardar, ver, marcar, calcular, reporte, consultar, exportar) | `servicio.py` | OK |
 | CLI | `cli.py` (`tesis`) | OK |
 | MCP stdio (14 herramientas) | `mcp_server.py` (`tesis-mcp`, SDK `mcp` 2.x: `MCPServer`) | OK, probado con cliente stdio |

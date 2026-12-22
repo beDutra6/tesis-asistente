@@ -165,7 +165,7 @@
 <script>
 "use strict";
 const D = JSON.parse(document.getElementById("datos").textContent);
-const SIGLAS = {apache: "APACHE", ii: "II", sofa: "SOFA", pam: "PAM", fc: "FC", fr: "FR", fio2: "FiO2", pao2: "PaO2",
+const SIGLAS = {apache: "APACHE", ii: "II", sofa: "SOFA", saps: "SAPS", pas: "PAS", spo2: "SpO2", ecmo: "ECMO", nyha: "NYHA", iv: "IV", acv: "ACV", pam: "PAM", fc: "FC", fr: "FR", fio2: "FiO2", pao2: "PaO2",
   paco2: "PaCO2", pafi: "PaFi", peep: "PEEP", inr: "INR", imc: "IMC", iot: "IOT", vm: "VM", tqt: "TQT", fbc: "FBC",
   orl: "ORL", uci: "UCI", aa: "A-a", ph: "pH", "24h": "24 h", min: "min"};
 const ESTADOS = {pendiente: "Pendiente", en_proceso: "En proceso", completo: "Completo"};
@@ -217,9 +217,11 @@ const BASE = [
   {id: "apache", titulo: "APACHE II", num: true, get: p => p.resumen.apache_ii,
    html: p => el("span", {}, vista(p.resumen.apache_ii),
      p.resumen.apache_origen === "registrado" ? el("span", {class: "reg", title: "Anotado por el equipo en la historia"}, "reg.") : null)},
+  {id: "saps3", titulo: "SAPS 3", num: true, get: p => p.resumen.saps_3},
   {id: "sofa", titulo: "SOFA", num: true, get: p => p.resumen.sofa,
    html: p => el("span", {}, vista(p.resumen.sofa),
      p.resumen.sofa_origen === "registrado" ? el("span", {class: "reg", title: "Anotado por el equipo en la historia"}, "reg.") : null)},
+  {id: "sofa2", titulo: "SOFA 2", num: true, get: p => p.resumen.sofa_2},
   {id: "iot", titulo: "Días IOT→TQT", num: true, get: p => p.resumen.dias_iot_tqt},
   {id: "cproc", titulo: "Compl. procedimiento", get: p => p.resumen.compl_procedimiento.map(etiqueta).join(", ") || "Ninguna registrada",
    html: p => compl(p.resumen.compl_procedimiento)},
@@ -354,7 +356,9 @@ function pintarDetalle() {
        r.diagnostico && r.diagnostico !== NC ? texto(r.diagnostico) : null, p.paginas + " páginas"].filter(Boolean).join(" · ")),
     el("div", {class: "cards"},
       card("APACHE II", r.apache_ii, r.apache_origen === "registrado" ? el("span", {class: "reg"}, "anotado por el equipo") : null),
+      card("SAPS 3", r.saps_3),
       card("SOFA", r.sofa, r.sofa_origen === "registrado" ? el("span", {class: "reg"}, "anotado por el equipo") : null),
+      card("SOFA 2", r.sofa_2),
       card("Días IOT→TQT", r.dias_iot_tqt), card("Egreso UCI", r.egreso),
       card("Datos cargados", r.cargadas + "/" + D.total_variables)),
     p.nota ? el("div", {class: "nota-paciente"}, "Nota: " + p.nota) : null,
