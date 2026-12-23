@@ -27,7 +27,7 @@ description: Analizar los datos y redactar la monografía siguiendo la guía y l
 - El puntaje principal es SOFA (decisión del médico). SOFA 2 se calcula también y se informa aparte, como complemento.
   Antes de escribir Métodos mirá `puntajes_ya_calculados` (cuáles calculó el médico) y `ver_calculo_puntajes`: si el médico cambió la cuenta, llamalo "modificado" (SOFA modificado) y
   describí el cambio.
-- Si APACHE II está incompleto, informá con cuántos pacientes se calculó. En SOFA, lo que faltaba se contó como normal
+- Si APACHE II está incompleto, informá con cuántos pacientes se calculó. En APACHE II y SOFA, lo que faltaba se contó como normal
   (figura en "contados como normales"): decilo en métodos y en cuántos pacientes pasó; si se usa el puntaje anotado
   por el equipo, decí cuántos son calculados y cuántos registrados.
 

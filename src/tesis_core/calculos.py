@@ -4,7 +4,7 @@ APACHE II: Knaus WA et al. Crit Care Med 1985;13:818-29.
 SOFA:      Vincent JL et al. Intensive Care Med 1996;22:707-10.
 SOFA 2:    Ranzani OT et al. JAMA 2025;334(23):2090-2103 (tabla 2 y sus notas).
 SAPS 3:    Moreno RP et al. Intensive Care Med 2005;31:1345-55 (tablas 1 y 2 y sus notas).
-APACHE II: si falta un componente, queda 'incompleto'.
+APACHE II: lo que falta se cuenta como normal y se anota; sin edad, Glasgow o enfermedad crónica queda 'incompleto'.
 SOFA y SOFA 2: lo que falta se cuenta como normal (0 puntos) y se anota cuál.
 SAPS 3: igual, como hicieron sus autores, salvo cuatro datos sin los que queda 'incompleto' (ver saps_3).
 """
@@ -91,14 +91,16 @@ def _edad(v):
 
 
 def apache_ii(c: dict, edad) -> dict:
-    """c: componentes del bloque apache_ii (valores ya normalizados). Devuelve {'valor': int|'incompleto', 'faltan': [...], 'detalle': {...}}"""
+    """c: componentes del bloque apache_ii (valores ya normalizados). El sodio, el potasio o el hematocrito casi nunca están en
+    la historia: lo que falta suma 0 y queda en 'contados_como_normales'. Sin edad, Glasgow o enfermedad crónica, que son los
+    que más pesan, no se da un número: queda 'incompleto'."""
     g = {k: _num(c.get(k)) if k not in ("insuficiencia_renal_aguda", "enfermedad_cronica_grave", "tipo_ingreso")
          else c.get(k) for k in c}
-    faltan, det = [], {}
+    faltan, normales, det = [], [], {}
 
     def pts(nombre, fn, *args):
         if any(a is None for a in args):
-            faltan.append(nombre)
+            (faltan if nombre in ("edad", "glasgow") else normales).append(nombre)
             return
         det[nombre] = fn(*args)
 
@@ -108,7 +110,7 @@ def apache_ii(c: dict, edad) -> dict:
     pts("fr", _fr, g.get("fr"))
     ox = _oxigenacion(g.get("fio2"), g.get("pao2"), g.get("paco2"), g.get("gradiente_aa"))
     if ox is None:
-        faltan.append("oxigenacion (FiO2 + PaO2 [+ PaCO2 si FiO2 ≥ 0,5])")
+        normales.append("oxigenacion (FiO2 + PaO2 [+ PaCO2 si FiO2 ≥ 0,5])")
     else:
         det["oxigenacion"] = ox
     pts("ph_arterial", _ph, g.get("ph_arterial"))
@@ -116,9 +118,8 @@ def apache_ii(c: dict, edad) -> dict:
     pts("potasio", _k, g.get("potasio"))
     ira = g.get("insuficiencia_renal_aguda")
     if ira in (None, NC):
-        faltan.append("insuficiencia_renal_aguda")
-    else:
-        pts("creatinina", _creat, g.get("creatinina"), ira == "si")
+        normales.append("insuficiencia_renal_aguda")
+    pts("creatinina", _creat, g.get("creatinina"), ira == "si")
     pts("hematocrito", _hto, g.get("hematocrito"))
     pts("leucocitos", _gb, g.get("leucocitos"))
     pts("glasgow", lambda x: 15 - int(x), g.get("glasgow"))
@@ -129,8 +130,8 @@ def apache_ii(c: dict, edad) -> dict:
     else:
         det["salud_cronica"] = 0 if ecg == "no" else (2 if tipo == "quirurgico_programado" else 5)
     if faltan:
-        return {"valor": "incompleto", "faltan": faltan, "detalle": det}
-    return {"valor": sum(det.values()), "faltan": [], "detalle": det}
+        return {"valor": "incompleto", "faltan": faltan, "contados_como_normales": normales, "detalle": det}
+    return {"valor": sum(det.values()), "faltan": [], "contados_como_normales": normales, "detalle": det}
 
 
 def sofa(c: dict) -> dict:

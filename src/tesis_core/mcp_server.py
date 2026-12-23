@@ -208,6 +208,15 @@ def revisar_no_consta(paciente: str | None = None) -> str:
 
 
 @app.tool()
+def peores_valores(paciente: str, desde: str, hasta: str) -> str:
+    """El valor más bajo y el más alto de cada signo registrado con fecha y hora (temperatura, PAM, PAS, FC, FR, FiO2, PaO2, PaCO2,
+    PaFi, pH, Glasgow) y la suma de la diuresis, con su página. desde/hasta: "15/01/2020 10:30". No carga nada.
+    APACHE II: 24 h desde el ingreso a UCI. SOFA y SOFA 2: 24 h antes de la TQT. SAPS 3: 1 h antes y después del ingreso."""
+    from . import signos
+    return _ok(signos.peores, _r(), paciente, desde, hasta)
+
+
+@app.tool()
 def unir_pacientes(conservar: str, repetido: str, aplicar: bool = False) -> str:
     """Une dos pacientes que son la MISMA historia cargada dos veces (`historias_repetidas` en estado_inicial). Queda
     `conservar`, con lo que ya tenía más lo que solo tenga el otro. Con aplicar=False solo muestra qué pasaría;

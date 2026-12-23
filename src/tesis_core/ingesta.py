@@ -28,6 +28,7 @@ from pathlib import Path
 
 from . import db
 from .anonimizar import VERSION_ANONIMIZACION, Config, Identidad, anonimizar, detectar
+from .paralelo import Equipo
 from .tiempos import anotar
 from .vault import Rutas
 
@@ -207,6 +208,12 @@ def _huella(archivos: list[Path]) -> str:
     return h.hexdigest()
 
 
+def _leer_pdf(pdf: Path, motor: str, cfg: Config) -> tuple:
+    """Las páginas de un PDF y a quién nombra. Puede correr en otro proceso: no toca la base."""
+    paginas = extraer_paginas(pdf, motor)
+    return paginas, detectar("\n".join(paginas), cfg)
+
+
 @dataclass
 class Unidad:
     """Uno o más PDF que se ingresan juntos. `repetida` en su fila: '' = es la historia del paciente; 'parte' = un informe que
@@ -218,6 +225,7 @@ class Unidad:
     paginas: list[str] | None = None
     documentos: set[str] = field(default_factory=set)
     limpias: set[str] | None = None
+    identidad: object = None
 
     @property
     def nombres(self) -> str:
@@ -228,8 +236,10 @@ class _Carga:
     """Une cada historia de la carpeta con su paciente. Manda el contenido (los mismos PDF, o la misma cédula y las mismas
     páginas), no el nombre del archivo ni la carpeta: cargar de nuevo actualiza al paciente, no crea otro."""
 
-    def __init__(self, r: Rutas, con, cfg, motor: str, rehacer: bool):
-        self.r, self.con, self.cfg, self.motor, self.rehacer = r, con, cfg, motor, rehacer
+    def __init__(self, r: Rutas, con, cfg, motor: str, rehacer: bool, progreso=print, equipo=None):
+        self.equipo = equipo or Equipo(0)
+        self.r, self.con, self.cfg, self.motor, self.rehacer, self.progreso = r, con, cfg, motor, rehacer, progreso
+        self.leidas = self.total = 0
         self.claves = _leer_claves(r)
         self.info = {f["id"]: dict(f) for f in con.execute("SELECT id, paginas, anonimizacion, nota FROM pacientes")}
         self.usados = {int(c["id"]) for c in self.claves.values()} | {int(i) for i in self.info}
@@ -242,8 +252,12 @@ class _Carga:
     # ---------- lectura ----------
     def leer(self, u: Unidad) -> Unidad:
         if u.paginas is None:
-            u.paginas = [t for a in u.archivos for t in extraer_paginas(a, self.motor)]
-            u.documentos = detectar("\n".join(u.paginas), self.cfg).documentos
+            self.leidas += len(u.archivos)
+            self.progreso(f"Leyendo archivo {self.leidas} de {self.total}")
+            leidos = [self.equipo.tomar(("leer", a), _leer_pdf, a, self.motor, self.cfg) for a in u.archivos]
+            u.paginas = [t for paginas, _ in leidos for t in paginas]
+            u.identidad = leidos[0][1] if len(leidos) == 1 else detectar("\n".join(u.paginas), self.cfg)
+            u.documentos = u.identidad.documentos
         return u
 
     def limpias(self, u: Unidad) -> set[str]:
@@ -253,6 +267,16 @@ class _Carga:
 
     def sin_confirmar(self, pid: str) -> bool:
         return self.info.get(pid, {}).get("anonimizacion") in SIN_CONFIRMAR
+
+    def adelantar(self, grupos: list[Grupo]) -> None:
+        """Pide leer, en paralelo, los archivos nuevos o que cambiaron. Si alguno no se pidió, se lee cuando haga falta."""
+        ya = {c.get("huella") for c in self.claves.values()} if not self.rehacer else set()
+        for g in grupos:
+            if len(g.archivos) > 1 and _huella(g.archivos) in ya:
+                continue
+            for a in g.archivos:
+                if _huella([a]) not in ya:
+                    self.equipo.pedir(("leer", a), _leer_pdf, a, self.motor, self.cfg)
 
     # ---------- qué hay en la carpeta ----------
     def unidades(self, g: Grupo) -> list[Unidad]:
@@ -271,7 +295,7 @@ class _Carga:
             return sueltas
         if any(f.get("repetida") for f in filas):
             return sueltas
-        idents = [detectar("\n".join(self.leer(u).paginas), self.cfg) for u in sueltas]
+        idents = [self.leer(u).identidad for u in sueltas]
         if all(_misma_persona(idents[0], i) for i in idents[1:]):
             ids = sorted({f["id"] for f in filas})
             con_datos = [i for i in ids if i in self.con_datos]
@@ -339,7 +363,7 @@ class _Carga:
                     self.a_procesar.add(f["id"])
                     if (not f.get("repetida") and f["id"] not in self.con_datos and self.info.get(f["id"], {}).get("paginas", 99) <= CORTO):
                         nuevas.append(u)                     # un informe suelto que había quedado como paciente
-        self.memoria: dict[str, list[set[str]]] = {}         # contenido de lo que se carga en esta corrida
+        self.memoria: dict[str, list[Unidad]] = {}           # lo que se carga en esta corrida; se compara solo si hace falta
         cortos = []
         for u in nuevas:
             (cortos if len(self.leer(u).paginas) <= CORTO else [None]).append(u)
@@ -373,7 +397,7 @@ class _Carga:
         return len(self.limpias(u) - ya) > 0 and len(self.limpias(u)) > len(ya)
 
     def memoria_de(self, pid: str) -> list[set[str]]:
-        return getattr(self, "memoria", {}).get(pid, [])
+        return [self.limpias(u) for u in getattr(self, "memoria", {}).get(pid, [])]
 
     def ubicar(self, u: Unidad, presentes: set[str]) -> None:
         propia = self.claves.get(u.clave)                    # solo para los informes sueltos que ya eran pacientes
@@ -398,7 +422,7 @@ class _Carga:
                 pid = _nuevo_id(self.usados)
                 self.fila(u, pid)
                 self.a_procesar.add(pid)
-                self.memoria.setdefault(pid, []).append(self.limpias(u))
+                self.memoria.setdefault(pid, []).append(u)
             return
         if propia:
             self.borrar(propia["id"])
@@ -408,7 +432,7 @@ class _Carga:
             return
         crece = self.mas_completa(u, pid)
         self.usar(u, pid, presentes)
-        self.memoria.setdefault(pid, []).append(self.limpias(u))
+        self.memoria.setdefault(pid, []).append(u)
         if crece:
             self.cambiaron.add(pid)
 
@@ -418,7 +442,7 @@ class _Carga:
         self.fila(u, pid, "parte")
         self.a_procesar.add(pid)
         self.cambiaron.add(pid)
-        self.memoria.setdefault(pid, []).append(self.limpias(u))
+        self.memoria.setdefault(pid, []).append(u)
 
 
 def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehacer: bool = False,
@@ -434,10 +458,13 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                  f"o nombre que empieza con 'registro').")
     cfg = Config.cargar(r.anonimizacion)
     con = db.conectar(r)
+    equipo = Equipo(sum(len(g.archivos) for g in grupos), Config.cargar, r.anonimizacion)
     resumen = []
     try:
         inicio = time.monotonic()
-        c = _Carga(r, con, cfg, motor, rehacer)
+        c = _Carga(r, con, cfg, motor, rehacer, progreso, equipo)
+        c.adelantar(grupos)
+        c.total = sum(len(g.archivos) for g in grupos)
         unidades = [u for g in grupos for u in c.unidades(g)]
         c.asignar(unidades)
         por_id: dict[str, list[Unidad]] = {}
@@ -456,17 +483,26 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                 listas[k] = {**f, "huella": "", "archivo": ""}
         _escribir_claves(r, listas)
         reparto = (time.monotonic() - inicio) / max(1, len(c.a_procesar))
-        for pid, us in sorted(por_id.items()):
-            if pid not in c.a_procesar:
-                resumen.append({"paciente": pid, "resultado": "ya ingresado"})
-                continue
-            inicio = time.monotonic()
+
+        def trabajo(us):
             us.sort(key=lambda u: c.claves[u.clave].get("repetida") == "parte")
             for u in us:
                 c.leer(u)
             archivos = [a for u in us for a in u.archivos]
             pista = " ".join([*(u.clave.split("#")[0].rstrip("/") for u in us), *(a.stem for a in archivos)])
-            res = anonimizar([t for u in us for t in u.paginas], cfg, pista)
+            return [t for u in us for t in u.paginas], cfg, pista
+
+        hechos = 0
+        cola = [p for p in sorted(por_id) if p in c.a_procesar]
+        for pid, us in sorted(por_id.items()):
+            if pid not in c.a_procesar:
+                resumen.append({"paciente": pid, "resultado": "ya ingresado"})
+                continue
+            inicio = time.monotonic()
+            for otro in cola[hechos:hechos + equipo.n + 1]:  # las que siguen se adelantan; se guardan en orden, de a una
+                equipo.pedir(("tapar", otro), anonimizar, *trabajo(por_id[otro]))
+            archivos = [a for u in us for a in u.archivos]
+            res = equipo.tomar(("tapar", pid), anonimizar, *trabajo(us))
             db.guardar_paciente(con, pid, res.paginas, res.estado)
             for u in us:
                 f = _fila(pid, u.clave, u.nombres, res)
@@ -489,9 +525,11 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
                 item["aviso"] = "cambiaron los archivos: revisar las páginas citadas en variables ya cargadas"
             resumen.append(item)
             partes = f" ({len(archivos)} archivos)" if len(archivos) > 1 else ""
-            progreso(f"Paciente {pid}: {len(res.paginas)} páginas{partes}, anonimización {res.estado}"
+            hechos += 1
+            progreso(f"[{hechos} de {len(c.a_procesar)}] Paciente {pid}: {len(res.paginas)} páginas{partes}, anonimización {res.estado}"
                      + (" — cambiaron los archivos, revisar páginas citadas" if pid in c.cambiaron and pid in c.previos else ""))
     finally:
+        equipo.cerrar()
         con.close()
     return resumen
 

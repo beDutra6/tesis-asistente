@@ -109,7 +109,13 @@ copie filas: tiene nombres y cédulas.
 ## Reglas de extracción
 - **No inventes.** Ausencia de registro = `no_consta`. `no` solo si dice explícitamente que no ocurrió.
 - **Página siempre.** Cada valor con la página donde lo leíste.
-- **APACHE II:** peores valores de las primeras 24 h en UCI (día 0–1). Peor = el que más se aleja de lo normal.
+- **Peores valores:** no los busques a ojo. Ubicá la hora del ingreso a UCI y la de la TQT, y pedí `peores_valores` de cada
+  período. Después leé las notas médicas y de enfermería de esas horas: si hay un valor peor (Glasgow, PaFi, PA al ingreso,
+  dosis de noradrenalina), vale ese.
+- **De cuándo es cada nota:** en muchas historias la fecha y la hora van al pie ("Ingresado por … 15/01/2020 10:30") y son de
+  lo que está ARRIBA de esa línea, no de lo que sigue. Las notas van de la más nueva a la más vieja.
+- **APACHE II:** peores valores de las primeras 24 h en UCI. Entre el más bajo y el más alto, el que da más puntos. Lo que no
+  figura cuenta como normal y queda anotado; sin edad, Glasgow o enfermedad crónica queda "incompleto".
 - **SOFA:** peores valores de las 24 h previas a la TQT.
 - **SOFA 2:** usa los componentes de SOFA, que no se cargan dos veces, más los del bloque `sofa_2`. Si estaba sedado,
   buscá el último Glasgow antes de la sedación. Los umbrales son otros: no traduzcas un puntaje al otro.

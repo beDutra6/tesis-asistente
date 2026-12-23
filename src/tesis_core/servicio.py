@@ -381,7 +381,8 @@ def puntajes_de(d, crit: dict, vals: dict) -> dict:
     bloque = lambda b: {k[1]: x["valor"] for k, x in vals.items()  # noqa: E731
                         if k[0] == b and x["pagina"] != "calculado"}
     gen, pre, calc = bloque("generales"), bloque("pre_tqt"), {}
-    if "apache_ii.apache_ii" in d.por_clave:
+    # si el médico sacó sus componentes del diccionario, no hay nada que calcular
+    if {"apache_ii.apache_ii", "apache_ii.glasgow"} <= d.por_clave.keys():
         calc[("apache_ii", "apache_ii")] = calculos.apache_ii(bloque("apache_ii"), gen.get("edad"))
     for k in criterios.PUNTAJES:
         if f"{k}.{k}" in d.por_clave:
@@ -412,6 +413,8 @@ def calcular(r: Rutas, pid: str | None = None, recalcular: bool | set[str] = Tru
             for k in previos.PUNTAJES:
                 nuevo, x = calc.get((k, k)), vals.get((k, k))
                 if nuevo is None:
+                    if x and x["pagina"] == "calculado" and not previos.es_fijo(x) and previos.numero(x) is None:
+                        con.execute("DELETE FROM valores WHERE paciente=? AND bloque=? AND variable=?", (p, k, k))  # un "incompleto" viejo
                     continue
                 if previos.es_fijo(x):
                     fijos.append(k)

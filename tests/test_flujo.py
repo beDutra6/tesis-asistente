@@ -79,8 +79,12 @@ def test_apache_ii_caso_conocido():
     assert calculos.apache_ii(c, 65)["valor"] == 18
     c["insuficiencia_renal_aguda"] = "si"  # creatinina 1,6 con IRA: puntos dobles (2 -> 4)
     assert calculos.apache_ii(c, 65)["valor"] == 20
+    c.update(hematocrito="no_consta", potasio=None, sodio=112)  # lo que falta suma 0 y se anota; sodio 112: 3 puntos
+    x = calculos.apache_ii(c, 65)
+    assert x["valor"] == 23 and x["contados_como_normales"] == ["potasio", "hematocrito"]
     c["glasgow"] = "no_consta"
     assert calculos.apache_ii(c, 65)["valor"] == "incompleto"
+    assert calculos.apache_ii({**c, "glasgow": 15}, None)["valor"] == "incompleto"
 
 
 def test_sofa_caso_conocido():

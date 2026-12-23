@@ -7,6 +7,7 @@ el día relativo al día 0 (ingreso): "24/06/2023 [Día 4]". La fecha de nacimie
 from __future__ import annotations
 
 import re
+import sys
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date
@@ -44,8 +45,11 @@ _DOC_CON_PAIS = re.compile(r"(?<![\w])(?:" + _PAISES + r")\.?[ \t:#ºNnro°.\-]*
 _DOC_LETRAS = re.compile(r"(?<![\w])[A-Z]{1,3}\d{6,10}(?![\w])")
 
 
+_MARCAS = {i: None for i in range(sys.maxunicode + 1) if unicodedata.category(chr(i)) == "Mn"}
+
+
 def sin_tildes(s: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+    return s if s.isascii() else unicodedata.normalize("NFD", s).translate(_MARCAS)
 
 
 _TODAS: list[str] = []  # todas las etiquetas conocidas (se completa al cargar la configuración)

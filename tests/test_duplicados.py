@@ -392,7 +392,8 @@ def test_si_se_corta_la_carga_sigue_sin_duplicar(r):
     pdf(r.originales / "b.pdf", OTRO, _larga("Fecha de ingreso: 05/08/2023"))
 
     def cortar(m):
-        raise KeyboardInterrupt
+        if "Paciente" in m:
+            raise KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
         ingestar(r, progreso=cortar)
     assert len(base(r, "SELECT id FROM pacientes")) == 1
