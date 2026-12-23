@@ -6,7 +6,7 @@
 #        fecha (fecha real; se guarda como AAAA-MM-DD). Al lado de cada conteo de días va la fecha del evento.
 # Cualquier variable acepta el valor "no_consta".
 
-version: 5
+version: 6
 
 reglas:
   - No inventar datos. Si el dato no figura en la historia, el valor es "no_consta".
@@ -34,6 +34,7 @@ bloques:
       fecha_ingreso_uci: {tipo: fecha, nota: "día 0"}
 
   - id: apache_ii
+    desde: 6    # vuelve una vez a los diccionarios que ya no tenían sus componentes (pedido de Bruno, 23/12/2026)
     titulo: Componentes de APACHE II (peores valores de las primeras 24 h en UCI)
     variables:
       temperatura: {tipo: decimal, unidad: "°C", rango: [25, 45]}

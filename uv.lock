@@ -4977,7 +4977,7 @@ wheels = [
 
 [[package]]
 name = "tesis-asistente"
-version = "0.5.5"
+version = "0.5.6"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },

@@ -31,8 +31,8 @@ la primera versión.
    SOFA, APACHE II, PaFi, PEEP, FiO2, INR, IMC, HTA, EPOC, PAM, FC, FR). Aplica a código visible, skills y textos.
 7. **"no" ≠ "no_consta".** En complicaciones, `no` solo si la historia lo dice explícitamente.
 8. **Puntajes por código, no por la IA.** La IA extrae componentes; `calculos.py` calcula APACHE II (peores
-   valores primeras 24 h de UCI), SOFA (24 h previas a la TQT), PaFi e IMC. APACHE II: lo que falta cuenta como normal y se anota; sin edad, Glasgow o enfermedad crónica → "incompleto" (0.5.5, a confirmar
-   con el médico: sodio, potasio y hematocrito casi nunca figuran). `signos.py` busca el peor valor de cada período. SOFA: lo que falta cuenta como normal (0) y se anota
+   valores primeras 24 h de UCI), SOFA (24 h previas a la TQT), PaFi e IMC. APACHE II: lo que falta cuenta como normal y se anota; se calcula con lo que haya (0.5.6, pedido de Bruno; a confirmar con el
+   médico: sodio, potasio y hematocrito casi nunca figuran). "incompleto" solo si no se buscó la edad, el Glasgow o la enfermedad crónica. `signos.py` busca el peor valor de cada período. SOFA: lo que falta cuenta como normal (0) y se anota
    en "contados_como_normales" (decisión con el médico, 0.4.8).
 9. **Fechas reales + día relativo**: "24/06/2023 [Día n]", día 0 = ingreso. Decisión de Bruno (0.4.6): las
    fechas exactas no se borran. La fecha de nacimiento sí se cambia por la edad.

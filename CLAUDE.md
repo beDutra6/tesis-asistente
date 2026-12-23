@@ -3,6 +3,9 @@
 Antes de trabajar, leé `HANDOFF.md`: contexto del proyecto, decisiones tomadas, estado y próximos pasos.
 
 Reglas rápidas:
+- **No inventar ni asumir.** Al implementar, no agregar nada que Bruno no haya pedido ni decidir por él o por el médico
+  (criterios de cálculo, qué variables o puntajes entran o quedan afuera, valores por defecto). Ante la duda, preguntar
+  antes de cambiarlo; no hacerlo y avisar después.
 - Nunca commitear ni pegar en el chat datos reales de pacientes (PDF, `.sqlite`, carpetas del Vault).
 - Diagnósticos sobre PDF originales o texto sin anonimizar: mostrar SOLO texto enmascarado (letras → X,
   dígitos → 9), enmascarando dentro del propio script. No listar nombres de archivo de originales (llevan el

@@ -49,6 +49,36 @@ def test_peores_del_periodo(peores):
         peores("ayer", "hoy")
 
 
+def test_vuelven_los_datos_de_apache(tmp_path):
+    """Un diccionario de la 0.5.5 sin los componentes de APACHE II los recupera una vez. Si después se quitan, no vuelven."""
+    import yaml
+
+    from tesis_core import db, variables
+    from tesis_core.vault import inicializar, rutas
+    r = rutas(tmp_path / "v", tmp_path / "p")
+    inicializar(r)
+    datos = yaml.safe_load(r.diccionario.read_text(encoding="utf-8"))
+    datos["version"] = 5
+    for b in datos["bloques"]:
+        if b["id"] == "apache_ii":
+            b["variables"] = {"apache_ii": {"tipo": "calculado"}}
+        if b["id"] == "generales":
+            del b["variables"]["talla"]                      # esto lo quitó el médico: no vuelve
+    r.diccionario.write_text(yaml.safe_dump(datos, allow_unicode=True), encoding="utf-8")
+    d = cargar(r.diccionario)
+    assert {"apache_ii.glasgow", "apache_ii.hematocrito"} <= d.por_clave.keys() and "generales.talla" not in d.por_clave
+    con = db.conectar(r)
+    con.execute("INSERT INTO pacientes (id, paginas, ingresado, estado) VALUES ('001', 1, '2024-03-12', 'completo')")
+    con.commit()
+    con.close()
+    assert "apache_ii.glasgow" in variables.completos_con_faltantes(r)["001"]
+    hoy = {"generales.edad": 60, "apache_ii.glasgow": 10, "apache_ii.enfermedad_cronica_grave": "no", "apache_ii.fc": 120}
+    assert not s.guardar(r, "1", {k: {"valor": v, "pagina": "1"} for k, v in hoy.items()})["errores"]
+    assert s.calcular(r, "1")[0]["apache_ii"] == 3 + 5 + 2
+    variables.quitar(r, "apache_ii.hematocrito")
+    assert "apache_ii.hematocrito" not in cargar(r.diccionario).por_clave
+
+
 def test_sin_componentes_no_hay_apache():
     """El médico sacó los componentes de APACHE II: no se muestra un 'incompleto' que nunca se va a completar."""
     from pathlib import Path

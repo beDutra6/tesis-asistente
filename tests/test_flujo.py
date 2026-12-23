@@ -82,9 +82,12 @@ def test_apache_ii_caso_conocido():
     c.update(hematocrito="no_consta", potasio=None, sodio=112)  # lo que falta suma 0 y se anota; sodio 112: 3 puntos
     x = calculos.apache_ii(c, 65)
     assert x["valor"] == 23 and x["contados_como_normales"] == ["potasio", "hematocrito"]
-    c["glasgow"] = "no_consta"
-    assert calculos.apache_ii(c, 65)["valor"] == "incompleto"
-    assert calculos.apache_ii({**c, "glasgow": 15}, None)["valor"] == "incompleto"
+    c.update(glasgow="no_consta", enfermedad_cronica_grave="no_consta")  # se buscaron y no están: se calcula con lo que hay
+    x = calculos.apache_ii(c, 65)
+    assert x["valor"] == 23 and {"glasgow", "enfermedad_cronica_grave"} <= set(x["contados_como_normales"])
+    for k in ("glasgow", "enfermedad_cronica_grave"):                    # todavía no se buscó
+        assert calculos.apache_ii({a: b for a, b in c.items() if a != k}, 65)["faltan"]
+    assert calculos.apache_ii(c, None)["valor"] == "incompleto"
 
 
 def test_sofa_caso_conocido():

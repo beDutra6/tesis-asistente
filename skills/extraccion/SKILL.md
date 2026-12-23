@@ -39,7 +39,7 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    antes de extraer mostrale las variables y preguntá si quiere cambiar algo (skill `variables`). Si es verdadero, no se las muestres de nuevo.
 6. **Completos con huecos:** si `estado_inicial` trae `pacientes_completos_con_variables_sin_cargar`
    (variables agregadas después de extraerlos), decilo en una línea (cuántos pacientes y qué variables) y
-   preguntá si las completás. Si dice que sí, buscá y cargá solo esas variables, sin rehacer el resto.
+   preguntá si las completás (si ya pidió completar todo, no preguntes: hacelo). Si dice que sí, buscá y cargá solo esas variables, sin rehacer el resto.
    Si trae `puntajes_que_ya_tiene`, antes de extraer preguntale qué hacer con los puntajes que ya tiene (skill `puntajes`).
 7. `ver_diccionario`: leé las reglas y todas las variables. No cargues nada fuera del diccionario.
 8. Si no pidió uno en particular: `listar_pacientes` con estado `en_proceso` y luego `pendiente`. Retomá
@@ -65,6 +65,17 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
    Los puntajes los calcula solo el programa: no los corrijas a mano ni cambies un dato para que dé otro número. Si el
    médico los cuenta distinto, cambiá la cuenta para todos (skill `puntajes`).
    Si algo quedó dudoso, poné la duda en `nota` del paciente.
+
+## "Completá todos los datos que faltan"
+Es todo, sin preguntarle paciente por paciente ni bloque por bloque:
+1. Si la planilla de paraclínicas está sin cargar, cargala.
+2. Los que quedaron en proceso y los pendientes, enteros.
+3. Los ya completos: `pacientes_completos_con_variables_sin_cargar` dice qué variables les faltan. Buscalas en su historia, incluidos los
+   datos de **todos** los puntajes: APACHE II, SOFA, SOFA 2 y SAPS 3. No rehagas ni cambies lo que ya tenían.
+4. Los `no_consta` de los completos (sección siguiente).
+5. `calcular_puntajes` de todos y una tabla: paciente, APACHE II, SOFA, SOFA 2, SAPS 3. Si alguno quedó "incompleto", buscá el dato que
+   le falta antes de darlo por terminado.
+Si se corta y dice "seguí", volvé a mirar qué falta y continuá desde ahí.
 
 ## Pacientes ya completos con datos que faltan
 Si pide revisar lo que quedó sin dato: `revisar_no_consta` sin paciente dice cuántos tiene cada uno. Andá de a un paciente:
@@ -115,7 +126,8 @@ copie filas: tiene nombres y cédulas.
 - **De cuándo es cada nota:** en muchas historias la fecha y la hora van al pie ("Ingresado por … 15/01/2020 10:30") y son de
   lo que está ARRIBA de esa línea, no de lo que sigue. Las notas van de la más nueva a la más vieja.
 - **APACHE II:** peores valores de las primeras 24 h en UCI. Entre el más bajo y el más alto, el que da más puntos. Lo que no
-  figura cuenta como normal y queda anotado; sin edad, Glasgow o enfermedad crónica queda "incompleto".
+  figura cuenta como normal y queda anotado: se calcula con lo que haya. Cargá igual todos sus datos (`no_consta` si no están): sin
+  buscar la edad, el Glasgow o la enfermedad crónica queda "incompleto".
 - **SOFA:** peores valores de las 24 h previas a la TQT.
 - **SOFA 2:** usa los componentes de SOFA, que no se cargan dos veces, más los del bloque `sofa_2`. Si estaba sedado,
   buscá el último Glasgow antes de la sedación. Los umbrales son otros: no traduzcas un puntaje al otro.

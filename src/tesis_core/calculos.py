@@ -4,7 +4,7 @@ APACHE II: Knaus WA et al. Crit Care Med 1985;13:818-29.
 SOFA:      Vincent JL et al. Intensive Care Med 1996;22:707-10.
 SOFA 2:    Ranzani OT et al. JAMA 2025;334(23):2090-2103 (tabla 2 y sus notas).
 SAPS 3:    Moreno RP et al. Intensive Care Med 2005;31:1345-55 (tablas 1 y 2 y sus notas).
-APACHE II: lo que falta se cuenta como normal y se anota; sin edad, Glasgow o enfermedad crónica queda 'incompleto'.
+APACHE II: se calcula con lo que hay; lo que no figura se cuenta como normal (0 puntos) y se anota.
 SOFA y SOFA 2: lo que falta se cuenta como normal (0 puntos) y se anota cuál.
 SAPS 3: igual, como hicieron sus autores, salvo cuatro datos sin los que queda 'incompleto' (ver saps_3).
 """
@@ -92,15 +92,16 @@ def _edad(v):
 
 def apache_ii(c: dict, edad) -> dict:
     """c: componentes del bloque apache_ii (valores ya normalizados). El sodio, el potasio o el hematocrito casi nunca están en
-    la historia: lo que falta suma 0 y queda en 'contados_como_normales'. Sin edad, Glasgow o enfermedad crónica, que son los
-    que más pesan, no se da un número: queda 'incompleto'."""
+    la historia: lo que falta suma 0 y queda en 'contados_como_normales'. Queda 'incompleto' solo mientras no se haya buscado la edad,
+    el Glasgow o la enfermedad crónica (sin cargar, que no es lo mismo que no_consta)."""
     g = {k: _num(c.get(k)) if k not in ("insuficiencia_renal_aguda", "enfermedad_cronica_grave", "tipo_ingreso")
          else c.get(k) for k in c}
     faltan, normales, det = [], [], {}
 
     def pts(nombre, fn, *args):
         if any(a is None for a in args):
-            (faltan if nombre in ("edad", "glasgow") else normales).append(nombre)
+            sin_buscar = {"edad": edad, "glasgow": c.get("glasgow")}.get(nombre, NC) is None
+            (faltan if sin_buscar else normales).append(nombre)
             return
         det[nombre] = fn(*args)
 
@@ -125,7 +126,9 @@ def apache_ii(c: dict, edad) -> dict:
     pts("glasgow", lambda x: 15 - int(x), g.get("glasgow"))
     pts("edad", _edad, _num(edad))
     ecg, tipo = g.get("enfermedad_cronica_grave"), g.get("tipo_ingreso")
-    if ecg in (None, NC) or (ecg == "si" and tipo in (None, NC)):
+    if ecg == NC:
+        normales.append("enfermedad_cronica_grave")
+    elif ecg is None or (ecg == "si" and tipo in (None, NC)):
         faltan.append("enfermedad_cronica_grave / tipo_ingreso")
     else:
         det["salud_cronica"] = 0 if ecg == "no" else (2 if tipo == "quirurgico_programado" else 5)
