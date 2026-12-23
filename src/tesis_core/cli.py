@@ -63,6 +63,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--nota")
     p = sub.add_parser("calcular", help="Calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC")
     p.add_argument("paciente", nargs="?")
+    sub.add_parser("tiempos", help="Cuánto llevó cargar y extraer cada paciente")
+    p = sub.add_parser("no-consta", help="Datos en no_consta que la historia menciona")
+    p.add_argument("paciente", nargs="?")
     sub.add_parser("reporte", help="Reporte de calidad de todos los pacientes")
     p = sub.add_parser("consultar", help="Consulta SQL de solo lectura (vista 'datos')")
     p.add_argument("sql")
@@ -81,9 +84,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nCopiá los PDF a {r.originales} y corré: tesis ingestar")
         elif a.cmd == "ingestar":
             inicializar(r)
+            from .duplicados import posibles, unir_vacios
             res = ingestar(r, Path(a.carpeta) if a.carpeta else None, a.motor, a.rehacer)
-            revisar = [x["paciente"] for x in res if x.get("anonimizacion") == "revisar"]
-            print(f"\n{len(res)} pacientes. Anonimización a revisar: {', '.join(revisar) if revisar else 'ninguno'}")
+            for x in unir_vacios(r):
+                print(f"Paciente {x['se_quito_el_repetido']}: repetido, se juntó con el {x['queda']}")
+            for x in posibles(r):
+                print("A revisar: " + json.dumps(x, ensure_ascii=False))
+            revisar = [x["paciente"] for x in res if x.get("anonimizacion") in ("con_aviso", "sin_texto")]
+            print(f"\n{len(res)} pacientes. Con aviso o sin texto: {', '.join(revisar) if revisar else 'ninguno'}")
         elif a.cmd == "importar":
             inicializar(r)
             res = importar(r, Path(a.origen), a.motor)
@@ -119,9 +127,15 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "marcar":
             print(s.marcar(r, a.paciente, a.estado, a.nota))
         elif a.cmd == "calcular":
-            for x in s.calcular(r, a.paciente):
+            for x in (x for x in s.calcular(r, a.paciente) if "sin_datos" not in x):
                 print(f"Paciente {x['paciente']}: APACHE II {x['apache_ii']} · SAPS 3 {x['saps_3']} · SOFA {x['sofa']} · SOFA 2 {x['sofa_2']} · "
                       f"PaFi {x['pafi']} · IMC {x['imc']}")
+        elif a.cmd == "tiempos":
+            from .tiempos import resumen
+            print(resumen(r))
+        elif a.cmd == "no-consta":
+            from .revision import revisar as revisar_nc
+            print(json.dumps(revisar_nc(r, a.paciente), ensure_ascii=False, indent=2))
         elif a.cmd == "reporte":
             print(s.reporte(r))
         elif a.cmd == "consultar":

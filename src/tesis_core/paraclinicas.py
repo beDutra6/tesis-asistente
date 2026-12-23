@@ -27,7 +27,7 @@ from .diccionario import NO_CONSTA, cargar as cargar_diccionario, validar
 from .vault import Rutas
 
 ORIGEN = "planilla"  # va en 'pagina', en lugar del número de página
-VERSION_LECTOR = 2   # subir cuando cambia la lectura: la planilla ya cargada se vuelve a leer sola
+VERSION_LECTOR = 3   # subir cuando cambia la lectura: la planilla ya cargada se vuelve a leer sola
 EXTENSIONES = (".xlsx", ".xlsm")
 EXTENSIONES_NO_LEGIBLES = (".xls", ".xlsb", ".ods", ".numbers", ".csv")
 
@@ -329,6 +329,9 @@ def _agrupar_filas(filas: list[tuple[str, str, int]]) -> list[dict]:
     return out
 
 
+VARIOS = "la cédula figura en más de un paciente"
+
+
 def _emparejar(doc: str, claves: list[dict]) -> tuple[dict | None, str | None]:
     """(paciente, None) o (None, motivo). Manda la cédula completa (decisión de Bruno): los nombres de los archivos no
     coinciden con la planilla y el nombre puede estar escrito distinto."""
@@ -336,7 +339,7 @@ def _emparejar(doc: str, claves: list[dict]) -> tuple[dict | None, str | None]:
         return None, "la fila no tiene cédula"
     hay = [c for c in claves if any(doc.lstrip("0") == d.lstrip("0") for d in c["docs"])]
     if len({c["id"] for c in hay}) > 1:
-        return None, "la cédula figura en más de un paciente"
+        return None, VARIOS
     return (hay[0], None) if hay else (None, "no coincide con ninguna historia cargada")
 
 
@@ -424,6 +427,22 @@ class _Lectura:
     fechas_malas: list[tuple[str, str, int]] = field(default_factory=list)
     renglones: dict = field(default_factory=lambda: defaultdict(list))  # paciente -> cómo se leyó cada renglón
     hojas: list[dict] = field(default_factory=list)
+    nombrada: object = None      # (paciente, fecha) -> en cuántas páginas de su historia figura
+
+
+def _cual_internacion(ids: list[str], f: date | None, fechas: dict, nombrada) -> str | None:
+    """La misma persona cargada en dos pacientes, uno por internación: a cuál va un renglón, por su fecha. Primero por las
+    fechas de ingreso y TQT ya extraídas; si no, por la historia que más la nombra. None si no alcanza para saberlo."""
+    if not f:
+        return None
+    dist = sorted((min(abs((f - x).days) for x in fechas[p].values()), p) for p in ids if fechas.get(p))
+    if dist and dist[0][0] <= 3 and (len(dist) == 1 or dist[1][0] > dist[0][0] + 3):
+        return dist[0][1]
+    if nombrada:
+        veces = sorted(((nombrada(p, f), p) for p in ids), reverse=True)
+        if veces[0][0] and veces[0][0] >= 2 * veces[1][0]:
+            return veces[0][1]
+    return None
 
 
 def _leer_hoja(h: _Hoja, etiqueta: str, claves, fechas, respuesta, out: _Lectura) -> None:
@@ -533,6 +552,12 @@ def _leer_tabla(h, t, etiqueta, de_hoja, claves, fechas, respuesta, out: _Lectur
             out.sin_paciente.append((etiqueta, motivo, i + 1))
             continue
         c, motivo = _emparejar(doc, claves)
+        if c is None and motivo == VARIOS:
+            ids = sorted({x["id"] for x in claves if any(doc.lstrip("0") == d.lstrip("0") for d in x["docs"])})
+            if cual := _cual_internacion(ids, f_fila, fechas, out.nombrada):
+                c = {"id": cual}
+            else:
+                motivo = f"la cédula figura en los Pacientes {' y '.join(ids)}, y la fecha no alcanza para saber en cuál va"
         if c is None:
             out.sin_paciente.append((etiqueta, motivo, i + 1))
             if doc:
@@ -677,6 +702,9 @@ def cargar(r: Rutas, valores_sin_momento: str | None = None) -> dict:
     con = db.conectar(r)
     try:
         fechas = _fechas_por_paciente(con)
+        lectura.nombrada = lambda p, f: con.execute(
+            "SELECT count(*) FROM paginas WHERE paciente=? AND (instr(texto, ?) OR instr(texto, ?))",
+            (p, f"{f:%d/%m/%Y}", f"{f:%d/%m/%y} ")).fetchone()[0]
         n = 0
         for ruta in archivos:
             try:
@@ -715,6 +743,7 @@ def cargar(r: Rutas, valores_sin_momento: str | None = None) -> dict:
         "filas_que_podrian_ser_de": pistas,
         "fechas_a_corregir": _agrupar_filas(lectura.fechas_malas),
         "pacientes_con_varias_tqt": res["varias_tqt"],
+        "fechas_distintas_a_la_historia": res["fechas_distintas"],
         "puntajes_que_darian_distinto": duda,    # quedaron los que tenía, hasta que el médico diga
         "hojas": lectura.hojas,
     }
@@ -771,13 +800,20 @@ def _guardar(con, d, lectura: _Lectura, fechas: dict, limpiar: bool) -> dict:
         propios = {str(n): f"{f:%d/%m/%Y}" if f else "sin fecha" for n, f in sorted(ingresos[pid].items()) if n}
         if propios:
             x["con_ingreso_propio"] = propios
+    distintas = defaultdict(dict)                # la fecha de la planilla no es la de la historia: se carga igual y se avisa
+    for pid, hist in fechas.items():
+        de_planilla = {"tqt": next((f for n, f in tqts.get(pid, {}).values() if n == elegida.get(pid)), None),
+                       "ingreso": ingresos[pid].get(elegida.get(pid), ingresos[pid].get(0))}
+        for m, f in de_planilla.items():
+            if f and hist.get(m) and abs((f - hist[m]).days) > 1:
+                distintas[pid][m] = {"planilla": f"{f:%d/%m/%Y}", "historia": f"{hist[m]:%d/%m/%Y}"}
     por_momento = defaultdict(list)              # (paciente, momento, nº, examen) -> leídos
     for (pid, momento, ex), leidos in lectura.valores.items():
         for x, f, lugar, num in leidos:
             por_momento[(pid, momento, tqts[pid][(num, f)][0] if momento == "tqt" else num or 0, ex)].append((x, f, lugar))
     if limpiar and lectura.valores:
         con.execute("DELETE FROM paraclinicas")
-    res = {"varias_tqt": varias, "escritos": 0, "completados": 0, "distintos": [], "descartados": [], "cambiados": set()}
+    res = {"varias_tqt": varias, "fechas_distintas": dict(distintas), "escritos": 0, "completados": 0, "distintos": [], "descartados": [], "cambiados": set()}
     vigentes = set()                 # (paciente, clave) que la planilla respalda hoy
     actuales: dict[str, dict] = {}
     existentes = {f["id"] for f in con.execute("SELECT id FROM pacientes")}

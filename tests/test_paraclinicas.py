@@ -102,7 +102,7 @@ def test_formatos(r, formato):
 
 
 def test_completa_huecos_sin_pisar_la_historia(r):
-    s.guardar(r, "1", {"sofa.creatinina": {"valor": 1.1, "pagina": "3"}, "sofa.plaquetas": "no_consta",
+    s.guardar(r, "1", {"sofa.creatinina": {"valor": 1.1, "pagina": "3"}, "sofa.plaquetas": {"valor": "no_consta", "nota": "revisado: prueba"},
                        "sofa.pam": {"valor": 75, "pagina": "3"}})
     s.marcar(r, "1", "completo")
     antes = _vals(r, "001", "sofa")["sofa"]["valor"]

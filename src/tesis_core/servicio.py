@@ -11,6 +11,7 @@ import sqlite3
 from . import calculos, criterios, db, previos
 from .anonimizar import sin_tildes
 from .diccionario import NO_CONSTA, cargar, validar
+from .tiempos import anotar
 from .vault import Rutas
 
 MAX_PAGINAS_LECTURA = 25
@@ -70,6 +71,7 @@ def mapa(r: Rutas, pid: str) -> str:
     con = db.conectar(r)
     try:
         _paciente(con, pid)
+        anotar(con, pid, "mapa")
         filas = con.execute("SELECT pagina, texto FROM paginas WHERE paciente=? ORDER BY pagina", (pid,)).fetchall()
         # líneas de encabezado/pie que se repiten en la mayoría de las páginas: no aportan al índice
         from collections import Counter
@@ -99,6 +101,7 @@ def leer(r: Rutas, pid: str, desde: int, hasta: int | None = None) -> str:
     con = db.conectar(r)
     try:
         total = _paciente(con, pid)["paginas"]
+        anotar(con, pid, "leer")
         filas = con.execute("SELECT pagina, texto FROM paginas WHERE paciente=? AND pagina BETWEEN ? AND ? "
                             "ORDER BY pagina", (pid, desde, hasta)).fetchall()
         partes = [f"=== Paciente {pid} · página {f['pagina']} de {total} ===\n{f['texto'].strip()}" for f in filas]
@@ -122,6 +125,7 @@ def buscar(r: Rutas, consulta: str, pid: str | None = None, limite: int = 20) ->
         if pid:
             sql += " AND paciente=?"
             args.append(norm_id(pid))
+            anotar(con, norm_id(pid), "buscar")
         sql += " ORDER BY paciente, pagina LIMIT ?"
         args.append(int(limite))
         try:
@@ -322,6 +326,7 @@ def guardar(r: Rutas, pid: str, datos: dict, reemplazar: bool = True) -> dict:
             ok.append(clave)
         if ok:
             con.execute("UPDATE pacientes SET estado='en_proceso' WHERE id=? AND estado='pendiente'", (pid,))
+            anotar(con, pid, "guardar")
         con.commit()
     finally:
         con.close()
@@ -340,7 +345,18 @@ def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
         raise ErrorTesis("Estado: pendiente | en_proceso | completo")
     con = db.conectar(r)
     try:
-        _paciente(con, pid)
+        antes = _paciente(con, pid)["estado"]
+        if antes != "completo":
+            anotar(con, pid, estado)
+        if estado == "completo" and antes != "completo":
+            from .revision import REVISADO, _de_uno
+            if quedan := _de_uno(con, pid, cargar(r.diccionario).variables()):
+                con.execute("UPDATE pacientes SET estado='en_proceso', nota=COALESCE(?, nota) WHERE id=?", (nota, pid))
+                con.commit()
+                return (f"Paciente {pid}: todavía no quedó completo. Estos datos figuran como no_consta, pero la historia los "
+                        f"menciona: {json.dumps(quedan, ensure_ascii=False)}. Leé esas páginas vos, sin preguntarle al médico: si "
+                        f"el dato está, cargalo; si no sirve, guardá no_consta con nota '{REVISADO} por qué'. Después marcalo "
+                        "completo de nuevo.")
         con.execute("UPDATE pacientes SET estado=?, nota=COALESCE(?, nota) WHERE id=?", (estado, nota, pid))
         con.commit()
     finally:
@@ -353,6 +369,11 @@ def marcar(r: Rutas, pid: str, estado: str, nota: str | None = None) -> str:
     return f"Paciente {pid}: {estado}" + (f". Ya tenía puntajes y ahora dan distinto: {json.dumps(duda, ensure_ascii=False)}. "
                                           "Quedaron los que tenía; preguntale al médico si los deja o los recalcula."
                                           if duda else "")
+
+
+def sin_extraer(vals: dict) -> bool:
+    """No tiene nada leído de la historia, ni un puntaje que haya cargado o dejado el médico."""
+    return all(x["pagina"] == "calculado" and not previos.es_fijo(x) for x in vals.values())
 
 
 def puntajes_de(d, crit: dict, vals: dict) -> dict:
@@ -383,6 +404,10 @@ def calcular(r: Rutas, pid: str | None = None, recalcular: bool | set[str] = Tru
         res = []
         for p in [norm_id(pid)] if pid else list(estados):
             vals = db.valores_de(con, p)
+            if sin_extraer(vals):                # sin nada extraído no hay puntaje: un 0 no es un dato
+                con.execute("DELETE FROM valores WHERE paciente=?", (p,))
+                res.append({"paciente": p, "sin_datos": True})
+                continue
             calc, duda, fijos = puntajes_de(d, crit, vals), {}, []
             for k in previos.PUNTAJES:
                 nuevo, x = calc.get((k, k)), vals.get((k, k))
@@ -434,7 +459,7 @@ def reporte(r: Rutas) -> str:
                        f"{cargadas:>4}/{len(cargables):<4} {nc:>9}  {ap:<10} {s3:<11} {so:<5} {s2}")
         n = len(filas)
         out.append(f"\nTotal: {n} pacientes · completos: {sum(p['estado'] == 'completo' for p in filas)} · "
-                   f"anonimización a revisar: {sum(p['anonimizacion'] != 'ok' for p in filas)}")
+                   f"con aviso de datos o sin texto: {sum(p['anonimizacion'] != 'ok' for p in filas)}")
         return "\n".join(out)
     finally:
         con.close()
@@ -475,6 +500,9 @@ def exportar(r: Rutas) -> list[str]:
     try:
         ps = [f["id"] for f in con.execute("SELECT id FROM pacientes ORDER BY id")]
         todos = {p: db.valores_de(con, p) for p in ps}
+        for p, x in todos.items():               # puntajes de un paciente sin extraer (los dejaba hasta la 0.5.3)
+            if sin_extraer(x):
+                todos[p] = {}
         info = {f["id"]: dict(f) for f in con.execute("SELECT * FROM pacientes")}
         filas_planilla = [tuple(f) for f in con.execute(
             "SELECT paciente, momento, numero, fecha, examen, valor FROM paraclinicas ORDER BY 1, 2, 3, 5")]

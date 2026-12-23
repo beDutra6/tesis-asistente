@@ -130,7 +130,7 @@ def test_estado_general_y_numero(tmp_path):
     ingestar(rr, progreso=lambda *_: None)
     e = estado_general(rr)
     assert e["historias_sin_cargar"] == 0 and e["pacientes"] == {"pendiente": 2}
-    assert e["anonimizacion_a_revisar"] == []
+    assert "pacientes_con_aviso_de_datos" not in e and "historias_repetidas" not in e
     assert buscar_numero(rr, "López") == ["001"]
     assert buscar_numero(rr, "diego suarez") == ["002"]
     assert buscar_numero(rr, "Gómez") == []
@@ -181,10 +181,10 @@ def test_partes_con_identidad_distinta_no_se_unen(tmp_path):
                  [["DESCRIPCIÓN OPERATORIA 10/06/2023", "TQT percutánea guiada por FBC."]])
     res = ingestar(rr, progreso=lambda *_: None)
     assert [(x["paciente"], x["paginas"], x["anonimizacion"]) for x in res] == [
-        ("001", 2, "revisar"), ("002", 1, "revisar")]
+        ("001", 2, "ok"), ("002", 1, "ok")]
     assert all("aviso" in x for x in res)
     con = sqlite3.connect(rr.db)
-    assert [f[0] for f in con.execute("SELECT anonimizacion FROM pacientes ORDER BY id")] == ["revisar", "revisar"]
+    assert [f[0] for f in con.execute("SELECT anonimizacion FROM pacientes ORDER BY id")] == ["ok", "ok"]
     texto = _plano(" ".join(x[0] for x in con.execute("SELECT texto FROM paginas")))
     assert not [i for i in ["rivero", "olivera", "nestor", "1.234.567", "6.543.210"] if i in texto]
     # la próxima vez no se vuelven a unir ni a duplicar

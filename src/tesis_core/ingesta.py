@@ -19,13 +19,16 @@ Cómo se arman los pacientes a partir de la carpeta de originales:
 from __future__ import annotations
 
 import csv
+import hashlib
 import re
+import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import db
 from .anonimizar import VERSION_ANONIMIZACION, Config, Identidad, anonimizar, detectar
+from .tiempos import anotar
 from .vault import Rutas
 
 
@@ -131,7 +134,11 @@ def _misma_persona(a: Identidad, b: Identidad) -> bool:
     """Falso solo si ambos PDF traen el dato y no coincide. Si a uno le falta (ej. una descripción operatoria
     sin encabezado), no hay con qué comparar y se acepta."""
     if a.documentos and b.documentos and not (a.documentos & b.documentos):
-        return False
+        # con otro número, solo si el nombre completo es el mismo (una cédula mal escrita)
+        na, nb = _palabras(a.nombre_completo), _palabras(b.nombre_completo)
+        return min(len(na), len(nb)) >= 3 and (na <= nb or nb <= na)
+    if a.documentos & b.documentos:              # la misma cédula: el nombre puede estar escrito distinto
+        return True
     na, nb = _palabras(a.nombre_completo), _palabras(b.nombre_completo)
     if na and nb and not (na & nb):
         return False
@@ -147,7 +154,7 @@ def _leer_claves(r: Rutas) -> dict[str, dict]:
 
 def _escribir_claves(r: Rutas, claves: dict[str, dict]) -> None:
     campos = ["id", "grupo", "archivo", "nombre_detectado", "documento_detectado", "anio_referencia",
-              "version_anonimizacion"]
+              "version_anonimizacion", "repetida", "huella"]
     with r.claves.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=campos)
         w.writeheader()
@@ -171,36 +178,252 @@ def _fila(pid: str, grupo: str, archivo: str, res) -> dict:
 
 AVISO_SEPARADOS = ("archivos agrupados como un mismo paciente pero con nombre o documento distintos: "
                    "se ingresaron por separado; revisar a qué paciente corresponde cada uno")
+NOTA_REUNIDA = "los archivos que se habían separado son de la misma persona"
+NOTA_SEPARADA = "historia separada en otros pacientes por identidades distintas"
+SIN_CONFIRMAR = ("revisar", "con_aviso", "sin_texto")   # 'revisar': así las marcaba hasta la 0.5.3, y no se podían usar
 
 
-def _ingresar_separados(r: Rutas, con, g: Grupo, paginas_por: list[list[str]], cfg, claves: dict,
-                        usados: set[int]) -> list[dict]:
-    """Cada PDF del grupo como un paciente aparte, marcado 'revisar'."""
-    salida = []
-    for pdf, pp in zip(g.archivos, paginas_por):
-        k = _clave_separada(g, pdf)
-        pid = claves[k]["id"] if k in claves else _nuevo_id(usados)
-        res = anonimizar(pp, cfg)
-        db.guardar_paciente(con, pid, res.paginas, "revisar")
-        claves[k] = _fila(pid, k, pdf.name, res)
-        salida.append({"paciente": pid, "archivos": 1, "paginas": len(res.paginas), "anonimizacion": "revisar",
-                       "restos": res.restos, "nombre_detectado": bool(res.identidad.nombres),
-                       "dia0_detectado": res.identidad.referencia is not None, "aviso": AVISO_SEPARADOS})
-    # si antes se había ingresado unido, esa fila ya no corresponde
-    viejo = claves.pop(g.clave, None)
-    if viejo and viejo["id"] not in {c["id"] for c in claves.values()}:
-        con.execute("DELETE FROM paginas WHERE paciente=?", (viejo["id"],))
-        con.execute("DELETE FROM paginas_fts WHERE paciente=?", (viejo["id"],))
-        con.execute("UPDATE pacientes SET anonimizacion='revisar', nota=? WHERE id=?",
-                    ("historia separada en otros pacientes por identidades distintas", viejo["id"]))
-        con.commit()
-    _escribir_claves(r, claves)
-    return salida
+def _pista(g: Grupo, *archivos: Path) -> str:
+    return " ".join([g.clave.split("#")[0].rstrip("/"), *(p.stem for p in archivos or g.archivos)])
+
+
+CORTO = 10          # hasta acá es un informe suelto (p. ej. la descripción operatoria), no una historia
+PARECIDO = 0.5      # parte de las páginas de la más corta que también está en la otra, para ser la misma historia
+
+
+def contenido(paginas) -> set[str]:
+    """Las páginas ya anonimizadas, sin marcas ni signos, para comparar dos historias."""
+    return {x for p in paginas if len(x := re.sub(r"\s*\[[^\]]*\]|\W+", " ", p).strip()) > 40}
+
+
+def parecidas(x: set[str], y: set[str]) -> bool:
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) >= PARECIDO
+
+
+def _huella(archivos: list[Path]) -> str:
+    h = hashlib.sha1()
+    for a in archivos:
+        h.update(hashlib.sha1(a.read_bytes()).digest())
+    return h.hexdigest()
+
+
+@dataclass
+class Unidad:
+    """Uno o más PDF que se ingresan juntos. `repetida` en su fila: '' = es la historia del paciente; 'parte' = un informe que
+    se suma al final; 'si' = otra copia de lo mismo, no se vuelve a leer."""
+    clave: str
+    archivos: list[Path]
+    huella: str
+    separada: bool = False
+    paginas: list[str] | None = None
+    documentos: set[str] = field(default_factory=set)
+    limpias: set[str] | None = None
+
+    @property
+    def nombres(self) -> str:
+        return " + ".join(p.name for p in self.archivos)
+
+
+class _Carga:
+    """Une cada historia de la carpeta con su paciente. Manda el contenido (los mismos PDF, o la misma cédula y las mismas
+    páginas), no el nombre del archivo ni la carpeta: cargar de nuevo actualiza al paciente, no crea otro."""
+
+    def __init__(self, r: Rutas, con, cfg, motor: str, rehacer: bool):
+        self.r, self.con, self.cfg, self.motor, self.rehacer = r, con, cfg, motor, rehacer
+        self.claves = _leer_claves(r)
+        self.info = {f["id"]: dict(f) for f in con.execute("SELECT id, paginas, anonimizacion, nota FROM pacientes")}
+        self.usados = {int(c["id"]) for c in self.claves.values()} | {int(i) for i in self.info}
+        self.con_datos = {f["paciente"] for f in con.execute(
+            "SELECT DISTINCT paciente FROM valores WHERE pagina IS NOT 'calculado' OR valor LIKE '%\"fijo\"%'")}
+        self.a_procesar: set[str] = set()
+        self.cambiaron: set[str] = set()
+        self.previos = set(self.info)
+
+    # ---------- lectura ----------
+    def leer(self, u: Unidad) -> Unidad:
+        if u.paginas is None:
+            u.paginas = [t for a in u.archivos for t in extraer_paginas(a, self.motor)]
+            u.documentos = detectar("\n".join(u.paginas), self.cfg).documentos
+        return u
+
+    def limpias(self, u: Unidad) -> set[str]:
+        if u.limpias is None:
+            u.limpias = contenido(anonimizar(self.leer(u).paginas, self.cfg).paginas)
+        return u.limpias
+
+    def sin_confirmar(self, pid: str) -> bool:
+        return self.info.get(pid, {}).get("anonimizacion") in SIN_CONFIRMAR
+
+    # ---------- qué hay en la carpeta ----------
+    def unidades(self, g: Grupo) -> list[Unidad]:
+        juntos = Unidad(g.clave, g.archivos, _huella(g.archivos))
+        if len(g.archivos) == 1:
+            if g.clave not in self.claves and (k := _clave_separada(g, g.archivos[0])) in self.claves:
+                self.claves[g.clave] = self.claves.pop(k)    # se sacó de la carpeta el PDF que era de otro
+            return [juntos]
+        sueltas = [Unidad(_clave_separada(g, a), [a], _huella([a]), True) for a in g.archivos]
+        filas = [self.claves[u.clave] for u in sueltas if u.clave in self.claves]
+        fila = self.claves.get(g.clave)
+        if fila and not self.rehacer and not self.cambio(juntos, fila) and not self.sin_confirmar(fila["id"]):
+            return [juntos]
+        if len(filas) == len(sueltas) and not self.rehacer and not any(
+                self.cambio(u, f) or not f.get("repetida") and self.sin_confirmar(f["id"]) for u, f in zip(sueltas, filas)):
+            return sueltas
+        if any(f.get("repetida") for f in filas):
+            return sueltas
+        idents = [detectar("\n".join(self.leer(u).paginas), self.cfg) for u in sueltas]
+        if all(_misma_persona(idents[0], i) for i in idents[1:]):
+            ids = sorted({f["id"] for f in filas})
+            con_datos = [i for i in ids if i in self.con_datos]
+            if len(con_datos) > 1:
+                return sueltas
+            if ids:                                          # se habían separado, pero son de la misma persona
+                queda = (con_datos or ids)[0]
+                for i in ids:
+                    if i != queda:
+                        self.borrar(i)
+                for u in sueltas:
+                    self.claves.pop(u.clave, None)
+                self.claves[g.clave] = {"id": queda, "archivo": "", "huella": ""}
+                self.con.execute("UPDATE pacientes SET nota=? WHERE id=? AND nota IS NULL", (NOTA_REUNIDA, queda))
+            juntos.paginas = [t for u in sueltas for t in u.paginas]
+            juntos.documentos = set().union(*(u.documentos for u in sueltas))
+            return [juntos]
+        if fila and fila["id"] not in {f["id"] for f in filas}:
+            # estaban unidos: el número y lo ya cargado quedan en el PDF que es de esa persona (o en el principal)
+            docs, nombre = set((fila.get("documento_detectado") or "").split()), _palabras(fila.get("nombre_detectado") or "")
+            hereda = next((k for k, x in enumerate(idents) if docs & x.documentos),
+                          next((k for k, x in enumerate(idents) if len(nombre & _palabras(x.nombre_completo)) >= 2), 0))
+            self.claves[sueltas[hereda].clave] = {**fila, "archivo": "", "huella": ""}
+        self.claves.pop(g.clave, None)
+        return sueltas
+
+    @staticmethod
+    def cambio(u: Unidad, fila: dict) -> bool:
+        return fila.get("archivo") != u.nombres or bool(fila.get("huella")) and fila["huella"] != u.huella
+
+    def borrar(self, pid: str) -> None:
+        for tabla, col in (("paginas", "paciente"), ("paginas_fts", "paciente"), ("paraclinicas", "paciente"),
+                           ("valores", "paciente"), ("pacientes", "id")):
+            self.con.execute(f"DELETE FROM {tabla} WHERE {col}=?", (pid,))
+        self.info.pop(pid, None)
+        self.a_procesar.discard(pid)
+
+    # ---------- a qué paciente corresponde ----------
+    def asignar(self, unidades: list[Unidad]) -> None:
+        presentes = {u.clave for u in unidades}
+        # si la copia que se usaba ya no está en la carpeta, pasa a usarse la otra
+        for u in unidades:
+            f = self.claves.get(u.clave)
+            if f and f.get("repetida") == "si" and not any(
+                    c["id"] == f["id"] and not c.get("repetida") and k in presentes for k, c in self.claves.items()):
+                self.usar(u, f["id"], presentes)
+        nuevas = []
+        for u in unidades:
+            f = self.claves.get(u.clave)
+            if f is None:
+                nuevas.append(u)
+            elif self.cambio(u, f):
+                if f.get("repetida") == "si" and not self.mas_completa(u, f["id"]):
+                    f.update(archivo=u.nombres, huella=u.huella)
+                    continue
+                if f.get("repetida") == "si":
+                    self.usar(u, f["id"], presentes)
+                self.a_procesar.add(f["id"])
+                self.cambiaron.add(f["id"])
+                f.update(archivo=u.nombres, huella=u.huella)
+            else:
+                f["huella"] = u.huella
+                vieja = str(f.get("version_anonimizacion") or "") != str(VERSION_ANONIMIZACION)
+                if f.get("repetida") != "si" and (self.rehacer or vieja or f["id"] not in self.info or self.sin_confirmar(f["id"])):
+                    self.a_procesar.add(f["id"])
+                    if (not f.get("repetida") and f["id"] not in self.con_datos and self.info.get(f["id"], {}).get("paginas", 99) <= CORTO):
+                        nuevas.append(u)                     # un informe suelto que había quedado como paciente
+        self.memoria: dict[str, list[set[str]]] = {}         # contenido de lo que se carga en esta corrida
+        cortos = []
+        for u in nuevas:
+            (cortos if len(self.leer(u).paginas) <= CORTO else [None]).append(u)
+            if len(u.paginas) > CORTO:
+                self.ubicar(u, presentes)
+        for u in cortos:
+            self.ubicar(u, presentes)
+
+    def fila(self, u: Unidad, pid: str, repetida: str = "") -> None:
+        self.claves[u.clave] = {"id": pid, "grupo": u.clave, "archivo": u.nombres, "huella": u.huella, "repetida": repetida,
+                                "documento_detectado": " ".join(sorted(u.documentos)),
+                                "version_anonimizacion": VERSION_ANONIMIZACION}
+
+    def usar(self, u: Unidad, pid: str, presentes: set[str]) -> None:
+        """u pasa a ser la historia de ese paciente. Las otras copias quedan como repetidas; las que ya no están, se olvidan."""
+        for k, c in list(self.claves.items()):
+            if c["id"] == pid and k != u.clave and c.get("repetida") != "parte":
+                if k in presentes:
+                    c["repetida"] = "si"
+                else:
+                    self.claves.pop(k)
+        self.leer(u)
+        self.fila(u, pid)
+        self.a_procesar.add(pid)
+
+    def paginas_de(self, pid: str) -> set[str]:
+        return contenido(f["texto"] for f in self.con.execute("SELECT texto FROM paginas WHERE paciente=?", (pid,)))
+
+    def mas_completa(self, u: Unidad, pid: str) -> bool:
+        ya = self.paginas_de(pid).union(*self.memoria_de(pid))
+        return len(self.limpias(u) - ya) > 0 and len(self.limpias(u)) > len(ya)
+
+    def memoria_de(self, pid: str) -> list[set[str]]:
+        return getattr(self, "memoria", {}).get(pid, [])
+
+    def ubicar(self, u: Unidad, presentes: set[str]) -> None:
+        propia = self.claves.get(u.clave)                    # solo para los informes sueltos que ya eran pacientes
+        otros = {k: c for k, c in self.claves.items() if k != u.clave and not (propia and c["id"] == propia["id"])}
+        pid = next((c["id"] for c in otros.values() if c.get("huella") == u.huella), None)
+        if pid is None:
+            # misma cédula; si no se reconoce, contra los que tampoco tienen
+            docs = {d.lstrip("0") for d in u.documentos}
+            ids = {c["id"] for c in otros.values()
+                   if (docs & {d.lstrip("0") for d in (c.get("documento_detectado") or "").split()} if docs
+                       else not (c.get("documento_detectado") or "").strip())}
+            ids = sorted(ids, key=lambda i: (i not in self.con_datos, not self.info.get(i, {}).get("nota"), i))
+            textos = {i: [x for x in [self.paginas_de(i), *self.memoria_de(i)] if x] for i in ids}
+            pid = next((i for i in ids if any(parecidas(x, self.limpias(u)) for x in textos[i])), None)
+            if pid is None and docs and len(u.paginas) <= CORTO:
+                largas = [i for i in ids if any(len(x) > CORTO for x in textos[i]) or self.info.get(i, {}).get("paginas", 0) > CORTO]
+                if largas and all(any(parecidas(x, y) for x in textos[largas[0]] for y in textos[i]) for i in largas[1:]):
+                    self.sumar(u, largas[0], propia)
+                    return
+        if pid is None:
+            if not propia:
+                pid = _nuevo_id(self.usados)
+                self.fila(u, pid)
+                self.a_procesar.add(pid)
+                self.memoria.setdefault(pid, []).append(self.limpias(u))
+            return
+        if propia:
+            self.borrar(propia["id"])
+        activa = any(c["id"] == pid and not c.get("repetida") and k in presentes for k, c in otros.items())
+        if activa and not self.mas_completa(u, pid):
+            self.fila(u, pid, "si")
+            return
+        crece = self.mas_completa(u, pid)
+        self.usar(u, pid, presentes)
+        self.memoria.setdefault(pid, []).append(self.limpias(u))
+        if crece:
+            self.cambiaron.add(pid)
+
+    def sumar(self, u: Unidad, pid: str, propia: dict | None) -> None:
+        if propia:
+            self.borrar(propia["id"])
+        self.fila(u, pid, "parte")
+        self.a_procesar.add(pid)
+        self.cambiaron.add(pid)
+        self.memoria.setdefault(pid, []).append(self.limpias(u))
 
 
 def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehacer: bool = False,
              progreso=print) -> list[dict]:
-    """Procesa los PDF de la carpeta (por defecto la de originales), un paciente por grupo (ver arriba).
+    """Procesa los PDF de la carpeta (por defecto la de originales), un paciente por historia (ver arriba).
     Devuelve un resumen SIN datos personales."""
     carpeta = Path(carpeta or r.originales).expanduser()
     grupos, referencias = agrupar(carpeta)
@@ -210,58 +433,64 @@ def ingestar(r: Rutas, carpeta: Path | None = None, motor: str = "rapido", rehac
         progreso(f"{referencias} archivo(s) de referencia sin ingresar (carpeta '{CARPETA_REFERENCIAS}' "
                  f"o nombre que empieza con 'registro').")
     cfg = Config.cargar(r.anonimizacion)
-    claves = _leer_claves(r)
-    usados = {int(c["id"]) for c in claves.values()}
     con = db.conectar(r)
-    ya = {f["id"] for f in con.execute("SELECT id FROM pacientes")}
-    # los que quedaron en "revisar" se vuelven a procesar solos (por si se ajustó la anonimización)
-    a_revisar = {f["id"] for f in con.execute("SELECT id FROM pacientes WHERE anonimizacion='revisar'")}
     resumen = []
     try:
-        for g in grupos:
-            separadas = [_clave_separada(g, p) for p in g.archivos] if len(g.archivos) > 1 else []
-            if separadas and all(k in claves for k in separadas):
-                # ya se había detectado que eran personas distintas
-                if rehacer:
-                    paginas_por = [extraer_paginas(p, motor) for p in g.archivos]
-                    resumen += _ingresar_separados(r, con, g, paginas_por, cfg, claves, usados)
-                else:
-                    resumen += [{"paciente": claves[k]["id"], "resultado": "ya ingresado"} for k in separadas]
+        inicio = time.monotonic()
+        c = _Carga(r, con, cfg, motor, rehacer)
+        unidades = [u for g in grupos for u in c.unidades(g)]
+        c.asignar(unidades)
+        por_id: dict[str, list[Unidad]] = {}
+        for u in unidades:
+            f = c.claves[u.clave]
+            por_id.setdefault(f["id"], [])
+            if f.get("repetida") != "si":
+                por_id[f["id"]].append(u)
+        nuevos = {k: f for k, f in c.claves.items() if f["id"] in c.a_procesar}
+        con.commit()
+        # lo que todavía no se procesó no se anota: si se corta, la próxima vez sigue desde ahí
+        listas = {k: f for k, f in c.claves.items() if k not in nuevos}
+        anteriores = _leer_claves(r)
+        for k, f in nuevos.items():
+            if k in anteriores and f["id"] in c.info:
+                listas[k] = {**f, "huella": "", "archivo": ""}
+        _escribir_claves(r, listas)
+        reparto = (time.monotonic() - inicio) / max(1, len(c.a_procesar))
+        for pid, us in sorted(por_id.items()):
+            if pid not in c.a_procesar:
+                resumen.append({"paciente": pid, "resultado": "ya ingresado"})
                 continue
-            anterior = claves.get(g.clave)
-            cambiaron = bool(anterior) and anterior.get("archivo") != g.nombres
-            # si mejoró la anonimización desde que se procesó, se rehace (las variables cargadas se conservan)
-            vieja = bool(anterior) and str(anterior.get("version_anonimizacion") or "") != str(VERSION_ANONIMIZACION)
-            if (anterior and anterior["id"] in ya and not rehacer and not cambiaron and not vieja
-                    and anterior["id"] not in a_revisar):
-                resumen.append({"paciente": anterior["id"], "resultado": "ya ingresado"})
-                continue
-            paginas_por = [extraer_paginas(p, motor) for p in g.archivos]
-            if len(paginas_por) > 1:
-                idents = [detectar("\n".join(pp), cfg) for pp in paginas_por]
-                if not all(_misma_persona(idents[0], i) for i in idents[1:]):
-                    resumen += _ingresar_separados(r, con, g, paginas_por, cfg, claves, usados)
-                    continue
-            if anterior:
-                pid = anterior["id"]
-            else:
-                pid = _nuevo_id(usados)
-            res = anonimizar([t for pp in paginas_por for t in pp], cfg)
+            inicio = time.monotonic()
+            us.sort(key=lambda u: c.claves[u.clave].get("repetida") == "parte")
+            for u in us:
+                c.leer(u)
+            archivos = [a for u in us for a in u.archivos]
+            pista = " ".join([*(u.clave.split("#")[0].rstrip("/") for u in us), *(a.stem for a in archivos)])
+            res = anonimizar([t for u in us for t in u.paginas], cfg, pista)
             db.guardar_paciente(con, pid, res.paginas, res.estado)
-            claves[g.clave] = _fila(pid, g.clave, g.nombres, res)
-            _escribir_claves(r, claves)
-            item = {"paciente": pid, "archivos": len(g.archivos), "paginas": len(res.paginas),
+            for u in us:
+                f = _fila(pid, u.clave, u.nombres, res)
+                if len(us) > 1:                              # cada archivo con su propia cédula
+                    f["documento_detectado"] = " ".join(sorted(u.documentos))
+                c.claves[u.clave] = {**f, "repetida": c.claves[u.clave].get("repetida", ""), "huella": u.huella}
+                u.paginas = u.limpias = None
+            listas.update({k: f for k, f in c.claves.items() if f["id"] == pid})
+            _escribir_claves(r, listas)
+            anotar(con, pid, "carga", time.monotonic() - inicio + reparto)
+            item = {"paciente": pid, "archivos": len(archivos), "paginas": len(res.paginas),
                     "anonimizacion": res.estado, "restos": res.restos,
                     "nombre_detectado": bool(res.identidad.nombres),
                     "dia0_detectado": res.identidad.referencia is not None}
             if res.tapados:
                 item["datos_tapados_al_final"] = res.tapados
-            if cambiaron and pid in ya:
+            if any(u.separada for u in us):
+                item["aviso"] = AVISO_SEPARADOS
+            elif pid in c.cambiaron and pid in c.previos:
                 item["aviso"] = "cambiaron los archivos: revisar las páginas citadas en variables ya cargadas"
             resumen.append(item)
-            partes = f" ({len(g.archivos)} archivos)" if len(g.archivos) > 1 else ""
+            partes = f" ({len(archivos)} archivos)" if len(archivos) > 1 else ""
             progreso(f"Paciente {pid}: {len(res.paginas)} páginas{partes}, anonimización {res.estado}"
-                     + (" — cambiaron los archivos, revisar páginas citadas" if "aviso" in item else ""))
+                     + (" — cambiaron los archivos, revisar páginas citadas" if pid in c.cambiaron and pid in c.previos else ""))
     finally:
         con.close()
     return resumen
@@ -351,18 +580,25 @@ def estado_general(r: Rutas) -> dict:
     sin_cargar = sum(1 for g in grupos if g.clave not in claves
                      and not all(_clave_separada(g, p) in claves for p in g.archivos))
     pacientes: dict[str, int] = {}
-    revisar = []
+    por_estado: dict[str, list[str]] = {k: [] for k in SIN_CONFIRMAR}
     if r.db.exists():
         con = db.conectar(r)
         try:
             for f in con.execute("SELECT id, estado, anonimizacion FROM pacientes ORDER BY id"):
                 pacientes[f["estado"]] = pacientes.get(f["estado"], 0) + 1
-                if f["anonimizacion"] == "revisar":
-                    revisar.append(f["id"])
+                if f["anonimizacion"] in por_estado:
+                    por_estado[f["anonimizacion"]].append(f["id"])
         finally:
             con.close()
     e = {"configurado": True, "historias_sin_cargar": sin_cargar, "referencias": referencias,
-         "pacientes": pacientes, "anonimizacion_a_revisar": revisar}
+         "pacientes": pacientes}
+    for clave, k in (("historias_para_volver_a_cargar", "revisar"), ("pacientes_con_aviso_de_datos", "con_aviso"),
+                     ("historias_sin_texto", "sin_texto")):
+        if por_estado[k]:
+            e[clave] = por_estado[k]
+    from .duplicados import posibles
+    if repetidas := posibles(r):
+        e["historias_repetidas"] = repetidas
     from .paraclinicas import estado as estado_planilla
     planilla = estado_planilla(r)
     if planilla:

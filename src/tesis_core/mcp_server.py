@@ -153,9 +153,14 @@ def ingestar_historias(motor: str = "rapido", rehacer: bool = False) -> str:
     inicializar(r)
 
     def _ingestar():
+        from .duplicados import unir_vacios
         pacientes = ingestar(r, None, motor, rehacer, lambda *_: None)
+        juntados = unir_vacios(r)
         planilla = pc.cargar_si_hay(r)
-        return {"pacientes": pacientes, "planilla_de_paraclinicas": planilla} if planilla else pacientes
+        if not planilla and not juntados:
+            return pacientes
+        return {"pacientes": pacientes, **({"repetidos_que_se_juntaron": juntados} if juntados else {}),
+                **({"planilla_de_paraclinicas": planilla} if planilla else {})}
     return _ok(_ingestar)
 
 
@@ -192,6 +197,23 @@ def cargar_paraclinicas(archivo: str | None = None, valores_sin_momento: str | N
             pc.traer(r, Path(archivo))
         return pc.cargar(r, valores_sin_momento)
     return _ok(_cargar)
+
+
+@app.tool()
+def revisar_no_consta(paciente: str | None = None) -> str:
+    """Busca en la historia los datos que quedaron como no_consta y dice en qué páginas podrían estar. Sin paciente: cuántos
+    tiene cada uno de los completos. Suma la diuresis anotada por turno. No carga nada."""
+    from . import revision
+    return _ok(revision.revisar, _r(), paciente)
+
+
+@app.tool()
+def unir_pacientes(conservar: str, repetido: str, aplicar: bool = False) -> str:
+    """Une dos pacientes que son la MISMA historia cargada dos veces (`historias_repetidas` en estado_inicial). Queda
+    `conservar`, con lo que ya tenía más lo que solo tenga el otro. Con aplicar=False solo muestra qué pasaría;
+    aplicar=True únicamente cuando el médico lo vio y dijo que sí. Dos internaciones de una persona no se unen."""
+    from . import duplicados
+    return _ok(duplicados.unir, _r(), conservar, repetido, aplicar)
 
 
 @app.tool()

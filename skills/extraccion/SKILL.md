@@ -20,9 +20,19 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 2. ¿Qué paciente? Si dijo un número, usalo ("5" = 001… con tres cifras: 005). Si dijo un nombre o un
    archivo, usá `numero_de_paciente` y desde ahí hablá solo de "Paciente 00N", sin repetir el nombre.
    Si no dijo ninguno, seguí con los pendientes.
-3. **Anonimización:** si ese paciente figura en `anonimizacion_a_revisar` (o la carga dijo `revisar`), no lo
-   leas. Explicale en simple que el programa no pudo confirmar que se borraron todos sus datos personales y
-   que hay que revisarlo antes (quien le instaló el asistente). Ofrecé seguir con otro paciente.
+3. **La anonimización no frena la extracción.** El programa tapa lo que reconoce y se sigue.
+   - `historias_para_volver_a_cargar`: `ingestar_historias` una vez y seguí. No hace falta preguntar.
+   - `pacientes_con_aviso_de_datos` (o la carga dijo `con_aviso`): extraelo igual y avisá en una línea que puede haber
+     quedado algún dato personal en el texto. Si ves un nombre o documento del paciente, no lo repitas ni lo guardes.
+   - `historias_sin_texto` (`sin_texto`): el PDF es una imagen escaneada y no hay texto que leer. Decíselo y pedile
+     el PDF original del sistema. No supongas datos.
+   - `repetidos_que_se_juntaron`: contalo en una línea; no tenían nada cargado.
+   - `historia` y `parte_suelta` en `historias_repetidas`: un informe corto que estaba en la carpeta de esa historia, pero con
+     otro nombre o cédula. Preguntale si es del mismo paciente; con su sí, `unir_pacientes` (conservar = la historia).
+   - `historias_repetidas`: la misma historia quedó en dos pacientes. Contale cuáles, llamá a `unir_pacientes` sin
+     aplicar, mostrale qué se suma y qué valores son distintos, y preguntale si los une. Solo con su sí, `aplicar`.
+     Si trae `puede_ser`, preguntale cuál de esos es (edad, motivo de ingreso, fechas) y no lo decidas vos.
+     Después volvé a cargar la planilla de paraclínicas, si hay.
 4. **Reglas del médico:** `estado_inicial` trae las que pidió aplicar siempre. Las de ámbito general y
    extracción mandan sobre lo que dice este skill.
 5. **Variables:** si `variables_revisadas_por_el_medico` es falso (primera vez o cambió el diccionario),
@@ -43,13 +53,23 @@ palabras como Vault o MCP. Hacé vos todos los pasos técnicos.
 4. `leer_paginas` solo las páginas relevantes (máximo 25 por llamada). No leas la historia entera de corrido.
 5. Guardá por bloque con `guardar_variables`, apenas tengas los datos de un bloque:
    `{"bloque.variable": {"valor": ..., "pagina": "34", "nota": "opcional"}}`
-   - Sin dato en la historia: `{"valor": "no_consta"}`.
+   - Sin dato en la historia: `{"valor": "no_consta"}`, pero solo después de buscarlo con `buscar_texto` y sus abreviaturas.
+   - Diuresis de 24 h: suele estar anotada por turno. `revisar_no_consta` la suma; mirá que cubra el día entero.
    - Si hay errores de validación, corregí y volvé a guardar solo esas variables.
    - `ya_cargadas_con_otro_valor`: no se cambiaron. Seguí con lo demás y al final mostrale una tabla (dato, el que estaba,
      el nuevo y sus páginas) y preguntale cuál vale. `reemplazar` solo para los que él diga.
-6. Al terminar todos los bloques: `marcar_paciente` → `completo` (calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC).
+6. Al terminar todos los bloques: `marcar_paciente` → `completo`. Si responde que hay datos en no_consta que la historia
+   menciona, leé esas páginas, cargá lo que esté y, si no sirve, guardá no_consta con nota "revisado: por qué". Hacelo vos,
+   sin preguntarle al médico, y marcalo de nuevo (calcula APACHE II, SAPS 3, SOFA, SOFA 2, PaFi e IMC).
    Si dice que ya tenía puntajes y dan distinto, quedaron los que tenía: preguntale (skill `puntajes`).
+   Los puntajes los calcula solo el programa: no los corrijas a mano ni cambies un dato para que dé otro número. Si el
+   médico los cuenta distinto, cambiá la cuenta para todos (skill `puntajes`).
    Si algo quedó dudoso, poné la duda en `nota` del paciente.
+
+## Pacientes ya completos con datos que faltan
+Si pide revisar lo que quedó sin dato: `revisar_no_consta` sin paciente dice cuántos tiene cada uno. Andá de a un paciente:
+leé las páginas que indica, cargá lo que encuentres y al final mostrale una tabla breve (dato, valor, página). Si con eso
+cambia un puntaje, preguntale (skill `puntajes`).
 
 ## Planilla de paraclínicas (Excel del médico)
 El médico tiene un Excel con Hb, leucocitos, plaquetas, creatininemia, BT, TP e INR de cada paciente, al ingreso
@@ -72,6 +92,8 @@ copie filas: tiene nombres y cédulas.
      va una sola. Si `elegida_por` dice que hay que confirmarla, preguntale cuál es la TQT del estudio: al cargar
      esa fecha en `pre_tqt.fecha_tqt` y volver a cargar la planilla, se usa esa. No lo decidas vos.
      `con_ingreso_propio`: esa TQT trae además sus propios valores de ingreso; si es la elegida, se usan esos.
+   - `fechas_distintas_a_la_historia`: se cargó igual, pero la fecha del Excel no es la de la historia. Mostrale las dos
+     y preguntale cuál vale: puede ser un error de tipeo o un laboratorio de otro día.
    - `distintos_a_lo_ya_cargado`: quedó lo de la historia. Mostrale una tabla breve (paciente, dato, planilla,
      historia y página) y preguntale cuál vale. Recordá que los puntajes usan el peor valor del período, que
      puede no ser el de la planilla.

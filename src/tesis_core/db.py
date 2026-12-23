@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS pacientes (
     id            TEXT PRIMARY KEY,          -- '001'
     paginas       INTEGER NOT NULL,
     estado        TEXT NOT NULL DEFAULT 'pendiente',   -- pendiente | en_proceso | completo
-    anonimizacion TEXT NOT NULL DEFAULT 'sin_verificar', -- ok | revisar | sin_verificar
+    anonimizacion TEXT NOT NULL DEFAULT 'sin_verificar', -- ok | con_aviso | sin_texto | sin_verificar
     nota          TEXT,
     ingresado     TEXT NOT NULL
 );
@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS paraclinicas (    -- todas las filas de la planilla d
     examen   TEXT NOT NULL,
     valor    REAL NOT NULL,
     PRIMARY KEY (paciente, momento, numero, examen)
+);
+CREATE TABLE IF NOT EXISTS actividad (       -- para medir cuánto lleva cada paciente (tiempos.py)
+    paciente TEXT NOT NULL,
+    accion   TEXT NOT NULL,                  -- carga | leer | buscar | mapa | guardar | completo
+    segundos REAL,                           -- solo en la carga
+    fecha    TEXT NOT NULL
 );
 DROP VIEW IF EXISTS datos;
 CREATE VIEW datos AS

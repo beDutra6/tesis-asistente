@@ -40,9 +40,8 @@ los mueva: usá `importar_historias` con esa carpeta. No repitas la ruta en tu r
 ## 4. Cargar las historias
 Cuando avise, llamá a `ingestar_historias` (o `importar_historias` si te dijo dónde están). Contale el
 resultado en lenguaje simple: "Cargué 3 historias: Pacientes 001, 002 y 003."
-- Si algún paciente sale con anonimización **revisar**: no lo uses todavía. Explicale que el programa no pudo
-  confirmar que se borraron todos sus datos personales y que, antes de seguir con ese paciente, alguien de
-  confianza tiene que revisarlo (quien le instaló el asistente). Seguí con los demás.
+- `con_aviso`: se usa igual; avisá en una línea que puede haber quedado algún dato personal en ese texto.
+- `sin_texto`: el PDF es una imagen escaneada y no se puede leer. Pedile el PDF original del sistema.
 - Si no se cargó nada, preguntale si dejó los PDF en la carpeta que se abrió y ofrecé abrirla de nuevo.
 
 ## 5. Próximo paso

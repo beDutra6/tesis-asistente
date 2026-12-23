@@ -234,8 +234,8 @@ const BASE = [
    html: p => el("span", {title: p.resumen.sin_dato + " sin dato en la historia"},
      el("span", {class: "barra"}, el("i", {style: "width:" + Math.round(100 * p.resumen.cargadas / D.total_variables) + "%"})),
      p.resumen.cargadas + "/" + D.total_variables)},
-  {id: "anon", titulo: "Anonimización", get: p => p.anonimizacion === "ok" ? "OK" : "Revisar",
-   html: p => p.anonimizacion === "ok" ? el("span", {class: "no"}, "OK") : el("span", {class: "badge b-revisar"}, "Revisar")},
+  {id: "anon", titulo: "Anonimización", get: p => ({ok: "OK", sin_texto: "Sin texto"})[p.anonimizacion] || "Con aviso",
+   html: p => p.anonimizacion === "ok" ? el("span", {class: "no"}, "OK") : el("span", {class: "badge b-revisar"}, p.anonimizacion === "sin_texto" ? "Sin texto" : "Con aviso")},
 ];
 function compl(lista) {
   return lista.length ? el("span", {class: "compl"}, lista.map(etiqueta).join(", ")) : el("span", {class: "nc"}, "Ninguna registrada");
@@ -349,7 +349,7 @@ function pintarDetalle() {
   chk.addEventListener("change", () => { det.soloConDato = chk.checked; pintarBloques(); });
   const head = el("div", {class: "det-head"},
     el("h2", {}, "Paciente " + p.id, el("span", {class: "badge b-" + p.estado}, ESTADOS[p.estado] || p.estado),
-      p.anonimizacion !== "ok" ? el("span", {class: "badge b-revisar"}, "Anonimización a revisar") : null,
+      p.anonimizacion !== "ok" ? el("span", {class: "badge b-revisar"}, p.anonimizacion === "sin_texto" ? "PDF sin texto" : "Puede quedar algún dato personal") : null,
       el("button", {class: "btn cerrar", onclick: () => seleccionar(null), title: "Cerrar (Esc)"}, "✕")),
     el("div", {class: "sub", style: "color:var(--muted);font-size:13px"},
       [r.edad != null && r.edad !== NC ? r.edad + " años" : null, r.sexo && r.sexo !== NC ? (r.sexo === "F" ? "Mujer" : "Hombre") : null,

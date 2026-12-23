@@ -54,7 +54,7 @@ def test_configuracion_vieja_toma_valores_nuevos(tmp_path):
     assert "Edad" in cfg.campos_tras_nombre and "Realizado por" in cfg.etiquetas_firma
 
 
-def test_paciente_en_revisar_se_reprocesa_al_ajustar(tmp_path):
+def test_paciente_con_aviso_se_reprocesa_al_ajustar(tmp_path):
     import yaml
     from ficticias import escribir_pdf
     from tesis_core.ingesta import ingestar
@@ -63,8 +63,8 @@ def test_paciente_en_revisar_se_reprocesa_al_ajustar(tmp_path):
     inicializar(rr)
     escribir_pdf(rr.originales / "HC.pdf", ["Beneficiario: SILVERA, OMAR   CI: 4.555.666-7"],
                  [["Fecha de ingreso: 01/03/2023", "Ingresa por TEC."]])
-    assert ingestar(rr, progreso=lambda *_: None)[0]["anonimizacion"] == "revisar"
-    assert ingestar(rr, progreso=lambda *_: None)[0]["anonimizacion"] == "revisar"  # se reintenta, no se saltea
+    assert ingestar(rr, progreso=lambda *_: None)[0]["anonimizacion"] == "con_aviso"
+    assert ingestar(rr, progreso=lambda *_: None)[0]["anonimizacion"] == "con_aviso"  # se reintenta, no se saltea
     cfg = yaml.safe_load(rr.anonimizacion.read_text(encoding="utf-8"))
     cfg["etiquetas_nombre"].append("Beneficiario")
     rr.anonimizacion.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")

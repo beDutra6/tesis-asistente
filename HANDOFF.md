@@ -59,6 +59,8 @@ Todo construido y probado **solo con historias ficticias** (`tests/ficticias.py`
 | Anonimización | `anonimizar.py`, `plantillas/anonimizacion.yaml` | OK con ficticias — **sin probar con Geo Salud real** |
 | Ingesta | `ingesta.py` | OK (pypdfium2). Docling **sin probar** |
 | APACHE II, SOFA, PaFi, IMC | `calculos.py` | OK, verificado con casos calculados a mano |
+| Historias con aviso o repetidas (0.5.4) | `ingesta.py`, `duplicados.py` | Decisión de Bruno (23/12/2026): la anonimización no frena la extracción. Tapa lo que detecta, avisa y sigue (`con_aviso`; `sin_texto` = PDF escaneado); se acepta que alguna vez se escape un dato. Si una carpeta mezcla personas, el número y los datos quedan en la historia que corresponde. La misma historia en dos pacientes se une con el sí del médico (`unir_pacientes`); dos internaciones no se unen, y la planilla se reparte entre ellas por fecha. Las repetidas sin nada cargado se juntan solas al cargar. Cargar de nuevo actualiza: la historia se reconoce por contenido (`_Carga`: mismos PDF, o misma cédula y al menos la mitad de las páginas iguales), no por nombre de archivo ni carpeta; hasta la 0.5.3 la clave era la ruta y mover un PDF creaba otro paciente. Un informe corto de la misma persona se suma a su historia; con otra cédula queda aparte y se pregunta |
+| "No consta" (0.5.4) | `revision.py` | Un paciente no queda completo mientras haya un `no_consta` que la historia menciona y nadie revisó (nota "revisado:"). Salió de comparar la extracción del médico con 6 historias: la diuresis, anotada por turno, y la técnica se perdían. Un paciente sin extraer no tiene puntajes |
 | SAPS 3, SOFA 2 (0.5.0) | `calculos.py` | Se calculan SOFA y SOFA 2; el principal es SOFA, por decisión del médico. Si pide otra cuenta de cualquiera de los tres (0.5.1, `criterios.py`, skill `puntajes`), el asistente la pregunta, la guarda como reglas en `criterios_puntajes.yaml` del Vault y la calcula el programa. Los puntajes que ya tenía un paciente completo no cambian sin preguntar (0.5.3, `previos.py`): se dejan, se recalculan o se cargan los que hizo aparte. Tablas tomadas de los artículos originales; probado con casos inventados. SAPS 3: `otro_digestivo` suma 3 (tabla 2 del artículo; otra calculadora pone 0), y venir de block quirúrgico suma 0 (el artículo no lo lista): a confirmar con el médico |
 | Operaciones (mapa, leer, buscar, guardar, ver, marcar, calcular, reporte, consultar, exportar) | `servicio.py` | OK |
 | CLI | `cli.py` (`tesis`) | OK |
@@ -87,7 +89,7 @@ Revisar **a mano**, y cuidando no pegar datos reales en ningún chat:
    `plantillas/anonimizacion.yaml`. Buscar restos: nombres sin etiqueta (familiares, "Sr. X"), médicos,
    direcciones, números de historia con otro formato, fechas en formatos no cubiertos (ej. "12/05" sin año,
    "12-may-2023"). Agregar un test por cada formato nuevo, **con datos inventados**.
-   Si `tesis pacientes` marca `revisar`, ver el motivo (la verificación reporta tipo y página, sin el dato).
+   Si `tesis pacientes` marca `con_aviso`, ver el motivo (la verificación reporta tipo y página, sin el dato).
 2. **Calidad del texto** — tablas de laboratorio y controles: ¿se leen bien con pypdfium2? Si no, probar
    `--motor docling` en un PDF y medir tiempo por página.
 3. **Fecha de referencia (día 0)** — ¿detecta "Fecha de ingreso" de Geo Salud? Si no, ajustar `etiquetas_ingreso`.

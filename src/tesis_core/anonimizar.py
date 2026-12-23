@@ -112,9 +112,11 @@ class Resultado:
 
     @property
     def estado(self) -> str:
-        if self.restos or not self.identidad.nombres:
-            return "revisar"
-        return "ok"
+        """ok | con_aviso (se usa igual, pero puede haber quedado algún dato) | sin_texto (PDF escaneado: no hay qué leer).
+        Ninguno frena la extracción: así lo decidió Bruno."""
+        if sum(c.isalpha() for p in self.paginas for c in re.sub(r"\[[^\]]*\]", "", p)) < 20 * max(1, len(self.paginas)):
+            return "sin_texto"
+        return "con_aviso" if self.restos or not self.identidad.nombres else "ok"
 
 
 def _parse_fecha(m: re.Match, tipo: str) -> date | None:
@@ -266,9 +268,26 @@ def _edad(nac: date, ref: date) -> int:
     return ref.year - nac.year - ((ref.month, ref.day) < (nac.month, nac.day))
 
 
-def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
+_NO_ES_NOMBRE = set("""historia historias clinica clinico completa completo copia descripcion operatoria operatorio parte paciente
+    ingreso egreso evolucion evoluciones epicrisis resumen alta cti uci tqt fbc final nueva nuevo documento archivo registro caso
+    internacion primera segunda tercera traqueostomia laboratorio informe hospital sanatorio pdf con sin""".split())
+
+
+def nombres_del_archivo(pista: str, texto: str, cfg: Config) -> set[str]:
+    """Cuando la historia no trae el nombre en un lugar conocido: palabras del nombre del archivo o de su carpeta que en el
+    texto están escritas como un nombre (con mayúscula). Solo se usan para tapar."""
+    comunes = {sin_tildes(p).lower() for p in cfg.palabras_comunes} | _NO_ES_NOMBRE
+    plano = sin_tildes(texto)
+    return {t for t in re.findall(r"[a-zñ]{3,}", sin_tildes(pista).lower()) if t not in comunes
+            and re.search(rf"(?<![A-Za-zÑñ])(?:{t.upper()}|{t.capitalize()})(?![A-Za-zÑñ])", plano)}
+
+
+def anonimizar(paginas: list[str], cfg: Config, pista: str = "") -> Resultado:
+    """pista: nombre del archivo y de su carpeta. No sale de acá."""
     paginas = [unicodedata.normalize("NFC", p) for p in paginas]
     ident = detectar("\n".join(paginas), cfg)
+    if not ident.nombres and pista:
+        ident.nombres |= nombres_del_archivo(pista, "\n".join(paginas), cfg)
     ref = ident.referencia
 
     def dia(f: date | None, original: str) -> str:
@@ -338,8 +357,11 @@ def anonimizar(paginas: list[str], cfg: Config) -> Resultado:
         t = _DOC_LETRAS.sub("[DOCUMENTO]", t)
         t = _NUMERO_LARGO.sub(lambda m: m.group(0) if _es_fecha(m.group(0)) else "[NUMERO]", t)
         # 5) barrido final: lo que la verificación encontraría se tapa acá, así la historia se puede usar igual
-        t, n = _barrer(t, ident)
-        tapados += n
+        for _ in range(3):
+            t, n = _barrer(t, ident, p_nombre)
+            tapados += n
+            if not n:
+                break
         salida.append(t)
 
     if salida and ref:
@@ -366,7 +388,7 @@ def _dia_mes(m: re.Match) -> tuple[int, int]:
     return 0, 0
 
 
-def _barrer(t: str, ident: Identidad) -> tuple[str, int]:
+def _barrer(t: str, ident: Identidad, p_nombre: re.Pattern | None = None) -> tuple[str, int]:
     """Tapa nombres o números del paciente que hayan quedado con alguna forma rara (espacios, tildes, cortes)."""
     n = 0
     plano = sin_tildes(t).lower()
@@ -378,10 +400,22 @@ def _barrer(t: str, ident: Identidad) -> tuple[str, int]:
             t = t[:ini] + "[PACIENTE]" + t[fin:]
             n += 1
     for d in ident.documentos | ident.historias:
-        r = re.compile(r"(?<!\d)" + r"\D{0,2}".join(d) + r"(?!\d)")
-        t, k = r.subn("[DOCUMENTO]", t)
+        t, k = _suelto(d).subn("[DOCUMENTO]", t)
         n += k
+    for r, marca in ((_CEDULA, "[DOCUMENTO]"), (_EMAIL, "[EMAIL]"), (_CELULAR, "[TELEFONO]"), (_DOC_LETRAS, "[DOCUMENTO]")):
+        t, k = r.subn(marca, t)
+        n += k
+    if p_nombre is not None and len(plano := sin_tildes(t)) == len(t):
+        for m in reversed(list(p_nombre.finditer(plano))):
+            if m.group(2).strip() != "[PACIENTE]":
+                t = t[:m.start(2)] + "[PACIENTE]" + t[m.end(2):]
+                n += 1
     return t, n
+
+
+def _suelto(d: str) -> re.Pattern:
+    """El número entero, aunque tenga puntos o espacios en el medio. Dentro de otro más largo no es ese número."""
+    return re.compile(r"(?<!\d)" + r"\D{0,2}".join(d) + r"(?!\d)")
 
 
 def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None = None) -> tuple[int, list[str]]:
@@ -396,9 +430,8 @@ def verificar(paginas: list[str], ident: Identidad, p_nombre: re.Pattern | None 
         for tok in ident.nombres:
             if re.search(rf"(?<![a-zñ]){re.escape(tok)}(?![a-zñ])", plano):
                 detalle.append(f"nombre en página {i}")
-        solo_dig = re.sub(r"[\s.\-‐–]", "", t)
         for d in ident.documentos | ident.historias:
-            if d in solo_dig:
+            if _suelto(d).search(t):
                 detalle.append(f"número identificador en página {i}")
         if (_CEDULA.search(t) or _EMAIL.search(t) or _CELULAR.search(t) or _DOC_LETRAS.search(t)
                 or any(not _es_fecha(m.group(0)) for m in _NUMERO_LARGO.finditer(t))):
